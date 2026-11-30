@@ -85,6 +85,8 @@ type Props = {
    */
   inclusions?: BuildBoxInclusion[];
   ctaLabel?: string;
+  /** Smaller line under the CTA label (e.g. registered email note). */
+  ctaNote?: string;
   /** Solid primary under the includes row. Defaults for acquisition only. */
   secondaryCtaLabel?: string;
   /**
@@ -123,6 +125,7 @@ export function StorefrontBuildBoxStrip({
   includesLabel,
   inclusions,
   ctaLabel = DEFAULT_CTA,
+  ctaNote,
   secondaryCtaLabel = DEFAULT_SECONDARY_CTA,
   backgroundSource,
   variant = 'home',
@@ -162,7 +165,7 @@ export function StorefrontBuildBoxStrip({
         <View style={styles.mobileCopy}>
           <Text style={mType.h2}>{headline}</Text>
           {body ? <Text style={styles.mobileBody}>{body}</Text> : null}
-          <MobileButton label={ctaLabel} onPress={onPress} />
+          <MobileButton label={ctaLabel} note={ctaNote} onPress={onPress} />
           {showIncludesSection ? (
             <View style={{ gap: 10, marginTop: 8 }}>
               <Text style={styles.mobileIncludes}>{includesHeading}</Text>
@@ -202,13 +205,15 @@ export function StorefrontBuildBoxStrip({
             <Pressable
               onPress={onPress}
               accessibilityRole="button"
-              accessibilityLabel={ctaLabel}
+              accessibilityLabel={ctaNote ? `${ctaLabel}. ${ctaNote}` : ctaLabel}
               style={({ pressed }) => [
                 styles.ctaGhost,
+                ctaNote ? styles.ctaGhostTall : null,
                 pressed && styles.ctaPressed,
               ]}
             >
               <Text style={styles.ctaGhostText}>{ctaLabel}</Text>
+              {ctaNote ? <Text style={styles.ctaGhostNote}>{ctaNote}</Text> : null}
             </Pressable>
           </View>
         </View>
@@ -354,11 +359,23 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
     borderWidth: 1.5,
     borderColor: '#FFFFFF',
+    gap: 4,
+    maxWidth: 420,
+  },
+  ctaGhostTall: {
+    paddingVertical: 12,
   },
   ctaGhostText: {
     ...typeface('medium'),
     fontSize: 12,
     color: '#FFFFFF',
+    textAlign: 'center',
+  },
+  ctaGhostNote: {
+    ...typeface('regular'),
+    fontSize: 11,
+    lineHeight: 15,
+    color: 'rgba(255, 255, 255, 0.78)',
     textAlign: 'center',
   },
   /** White band under the video card — aligned to 1024 shell, not a nested card. */

@@ -165,11 +165,18 @@ export function StorefrontMobileNav({ visible, onClose }: Props) {
 
     const sections: NavSection[] = [
       {
-        heading: 'Marketplace',
+        heading: shopMode ? 'Browse' : 'Marketplace',
         links: [
-          { label: 'Shop all', onPress: () => goCategory('collection') },
+          {
+            label: shopMode ? 'See everything' : 'Shop all',
+            onPress: () => goCategory('collection'),
+          },
           ...navCategories
-            .filter((c) => c.slug !== 'collection')
+            .filter((c) => {
+              if (c.slug === 'collection') return false;
+              if (shopMode && c.slug === 'on-sale') return false;
+              return true;
+            })
             .map((c) => ({
               label: c.label,
               onPress: () => goCategory(c.slug),
@@ -188,9 +195,8 @@ export function StorefrontMobileNav({ visible, onClose }: Props) {
       {
         heading: 'Company',
         links: [
-          ...(shopMode
-            ? []
-            : [
+          ...(!shopMode
+            ? [
                 {
                   label: 'Send a Gift',
                   onPress: () =>
@@ -202,7 +208,16 @@ export function StorefrontMobileNav({ visible, onClose }: Props) {
                       navigation.navigate('GiftLanding');
                     }),
                 },
-              ]),
+              ]
+            : []),
+          {
+            label: 'How to light the candles',
+            onPress: () => go(() => navigation.navigate('StorefrontHowToLightCandles')),
+          },
+          {
+            label: 'How to play dreidel',
+            onPress: () => go(() => navigation.navigate('StorefrontHowToPlayDreidel')),
+          },
           {
             label: 'Our Story',
             onPress: () =>

@@ -8,7 +8,15 @@ import { Elements } from '@stripe/react-stripe-js';
 import { useSession } from '../../hooks/useSession';
 import { usePilotOrders } from '../../hooks/usePilotOrders';
 import { useArrivesByWithWait } from '../../hooks/useArrivesByWithWait';
-import { useStorefrontHomeMode } from '../../hooks/useStorefrontHomeMode';
+import { shopCommerceOpen, useStorefrontHomeMode } from '../../hooks/useStorefrontHomeMode';
+import { useStorefrontInterest } from '../../hooks/useStorefrontInterest';
+import {
+  PASSOVER_NOTIFY_INTEREST,
+  PRE_REGISTER_PASSOVER_CTA_LABEL,
+  PRE_REGISTERED_CTA_LABEL,
+  SHOP_SEASON_CLOSED_LABEL,
+  SHOP_SEASON_CLOSED_NOTE,
+} from '../../constants/pilotHolidays';
 import { getHanukkahConfig, peekHanukkahConfig } from '../../services/firestore/config';
 import { useAuthStore } from '../../stores/authStore';
 import { useMarketplaceCartStore } from '../../stores/marketplaceCartStore';
@@ -79,7 +87,10 @@ function MarketplaceCheckoutBody() {
   const [startsOn, setStartsOn] = useState<string | null>(
     () => peekHanukkahConfig()?.startsOn ?? null
   );
-  const shopMode = useStorefrontHomeMode(lockAt, startsOn) === 'shop';
+  const homeMode = useStorefrontHomeMode(lockAt, startsOn);
+  const shopMode = homeMode === 'shop';
+  const seasonClosed = shopMode && !shopCommerceOpen(homeMode);
+  const passoverInterest = useStorefrontInterest(PASSOVER_NOTIFY_INTEREST);
 
   useEffect(() => {
     let cancelled = false;
@@ -291,6 +302,26 @@ function MarketplaceCheckoutBody() {
 
   if (catalogLoading || (isAuthenticated && (sessionLoading || ordersLoading))) {
     return <SystemPage narrow loading onBack={onBack} />;
+  }
+
+  if (seasonClosed) {
+    return (
+      <SystemPage narrow onBack={() => navigation.navigate('StorefrontHome')}>
+        <Text style={checkoutUi.title}>{SHOP_SEASON_CLOSED_LABEL}</Text>
+        <Text style={checkoutUi.lead}>{SHOP_SEASON_CLOSED_NOTE}</Text>
+        <GrapejuiceButton
+          label={passoverInterest.marked ? PRE_REGISTERED_CTA_LABEL : PRE_REGISTER_PASSOVER_CTA_LABEL}
+          onPress={() => passoverInterest.toggle()}
+          style={{ marginTop: spacing.md }}
+        />
+        <GrapejuiceButton
+          label="Browse the collection"
+          variant="pillOutline"
+          onPress={() => navigation.navigate('StorefrontHome')}
+          style={{ marginTop: spacing.sm }}
+        />
+      </SystemPage>
+    );
   }
 
   if (!lineItems.length) {

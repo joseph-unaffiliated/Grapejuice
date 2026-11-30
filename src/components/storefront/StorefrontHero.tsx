@@ -169,7 +169,8 @@ export function StorefrontHero({
   const journeyMode = showJourney(mode) && Boolean(journey);
   /** Timeline lives above the hero; still skip gold subline when the rail would show. */
   const journeyRailActive = journeyMode && !duringHanukkah;
-  const withCtas = showCtas(mode);
+  /** Season-closed guests: headline + body only — Passover CTA lives under the product section. */
+  const withCtas = showCtas(mode) && !(mode === 'shop' && !shopHasBoxOrder);
   /** Acquisition: Browse left (ghost), Build right (primary white). */
   const acquisitionCtas = mode === 'acquisition';
   /** Guest box: View your box (primary) + Browse the Collection (ghost). */
@@ -224,7 +225,7 @@ export function StorefrontHero({
     const countdown = journey ? boxJourneyCopy(journey, now).headline : null;
     headline = countdown ?? hero.headline;
     bodySecondary = null;
-    primaryLabel = hero.ctaLabel ?? 'Browse the Collection';
+    primaryLabel = preRegisterLabel ?? PRE_REGISTER_PASSOVER_CTA_LABEL;
     if (shopHasBoxOrder) {
       // No arrives-by / “ships in Nd” (that was the Nov 30 box estimate).
       body = 'Your box is locked — shipping soon.';
@@ -232,7 +233,7 @@ export function StorefrontHero({
     } else {
       body = hero.body;
       secondaryLabel = null;
-      shopColdCtas = true;
+      shopColdCtas = false;
     }
   } else if (mode === 'passover' && signedIn) {
     headline = 'Thanks for celebrating with us!';

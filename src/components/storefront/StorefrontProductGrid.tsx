@@ -23,7 +23,7 @@ import { useCatalog } from '../../hooks/useCatalog';
 import { useBoxDraft } from '../../hooks/useBoxDraft';
 import { usePaymentGate } from '../../hooks/usePaymentGate';
 import { usePreviewedHasStartedBox } from '../../hooks/useUserStatePreview';
-import { useStorefrontHomeMode } from '../../hooks/useStorefrontHomeMode';
+import { shopCommerceOpen, useStorefrontHomeMode } from '../../hooks/useStorefrontHomeMode';
 import { getHanukkahConfig, peekHanukkahConfig } from '../../services/firestore/config';
 import {
   findSwapSourceLine,
@@ -120,6 +120,7 @@ export function StorefrontProductGrid({
   const [startsOn, setStartsOn] = useState<string | null>(cached?.startsOn ?? null);
   const homeMode = useStorefrontHomeMode(lockAt, startsOn);
   const shopCheckout = homeMode === 'shop';
+  const commerceOpen = shopCommerceOpen(homeMode);
   const cartItems = useMarketplaceCartStore((s) => s.items);
   const addCartItem = useMarketplaceCartStore((s) => s.addItem);
   const changeCartQuantity = useMarketplaceCartStore((s) => s.changeQuantity);
@@ -243,6 +244,24 @@ export function StorefrontProductGrid({
         const avail = availabilityById[item.id];
         const buyable = availabilityAllowsDirectPurchase(avail ?? { status: 'sold_out' });
         if (shopCheckout) {
+          /** Browse-only season: no cart chips — section headline carries the closed message. */
+          if (!commerceOpen) {
+            return (
+              <StorefrontProductTile
+                key={item.id}
+                item={item}
+                width={tileWidth}
+                wishlisted={isWishlisted(item.id)}
+                availability={avail}
+                seasonClosed
+                onPress={() => navigation.navigate('CatalogProduct', { slug: item.id })}
+                onToggleWishlist={() => void toggleWishlist(item.id)}
+                flushBottom={isRail}
+                maxWidth={tileMaxWidth}
+                deferImage={!isRail}
+              />
+            );
+          }
           const cartLine = cartItems.find((li) => li.itemId === item.id);
           const inCart = Boolean(cartLine);
           const qty = Math.max(1, cartLine?.quantity ?? 1);

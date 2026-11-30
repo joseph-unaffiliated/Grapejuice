@@ -13,6 +13,13 @@ import { CartQtyStepper } from '../../components/storefront/CartQtyStepper';
 import { BoxPitch } from '../../components/mobile/BoxPitch';
 import { ProductNote } from '../../components/box/ProductNote';
 import { balanceProps, m, mFont, mGutter, mRadius, mType } from '../../components/mobile/mobileTheme';
+import {
+  PRE_REGISTER_PASSOVER_CTA_LABEL,
+  PRE_REGISTERED_CTA_LABEL,
+  PRE_REGISTERED_NOTE,
+  SHOP_SEASON_CLOSED_LABEL,
+  SHOP_SEASON_CLOSED_NOTE,
+} from '../../constants/pilotHolidays';
 
 export type RoleOption = {
   key: string;
@@ -68,6 +75,10 @@ type Props = {
   onStartBoxWithIt: () => void;
   /** Post-lock shop: hide Start-a-box pitch. */
   hideBoxPitch?: boolean;
+  /** Browse-only season close — no cart; Passover CTA instead of Sold out. */
+  seasonClosed?: boolean;
+  seasonClosedRegistered?: boolean;
+  onSeasonClosedCta?: () => void;
   onNotifyBack?: () => void;
   /** Opens the product's category ("See all" beside the similar rail). */
   onSeeAll?: () => void;
@@ -108,6 +119,10 @@ export function MobileProductBody(p: Props) {
    * `openAdd` uses this so signed-out / no-swap / sold-out match a manual tap.
    */
   const pressBarCta = () => {
+    if (p.seasonClosed) {
+      p.onSeasonClosedCta?.();
+      return;
+    }
     if (p.soldOut) {
       if (p.onNotifyBack) p.onNotifyBack();
       return;
@@ -140,9 +155,19 @@ export function MobileProductBody(p: Props) {
 
   const boxPrice = p.memberCents > 0 ? formatCatalogDollars(p.memberCents) : 'Included';
   /** Post-lock shop: box-only SKUs can't start a box — treat like sold out. */
-  const boxOnlyBlocked = Boolean(p.boxOnly && p.hideBoxPitch && !p.hasBox);
+  const boxOnlyBlocked = Boolean(p.boxOnly && p.hideBoxPitch && !p.hasBox && !p.seasonClosed);
 
-  const bar = p.soldOut || boxOnlyBlocked ? (
+  const bar = p.seasonClosed ? (
+    <StickyBar
+      label={SHOP_SEASON_CLOSED_LABEL}
+      total=""
+      cta={{
+        label: p.seasonClosedRegistered ? PRE_REGISTERED_CTA_LABEL : PRE_REGISTER_PASSOVER_CTA_LABEL,
+        onPress: p.onSeasonClosedCta ?? (() => {}),
+        variant: 'pill',
+      }}
+    />
+  ) : p.soldOut || boxOnlyBlocked ? (
     <StickyBar label="Sold out" total="" layout="row" />
   ) : p.inBox ? (
     <StickyBar label={p.inBoxUnitCents > 0 ? `Added${p.kidNameForGift ? ` for ${p.kidNameForGift}` : ''}` : 'In your box'} total={p.inBoxUnitCents > 0 ? `+${formatCatalogDollars(p.inBoxUnitCents * p.boxQuantity)}` : 'Included'} cta={{ label: 'View my box', onPress: p.onViewBox, variant: 'secondary' }} />
@@ -193,7 +218,9 @@ export function MobileProductBody(p: Props) {
           {p.item.name}
         </Text>
         <View style={styles.priceRow}>
-          {p.soldOut || boxOnlyBlocked ? (
+          {p.seasonClosed ? (
+            <Text style={styles.soldPill}>{SHOP_SEASON_CLOSED_LABEL}</Text>
+          ) : p.soldOut || boxOnlyBlocked ? (
             <Text style={styles.soldPill}>Sold out</Text>
           ) : p.boxOnly ? (
             <>
@@ -245,7 +272,14 @@ export function MobileProductBody(p: Props) {
           </View>
         ) : null}
 
-      {!p.hideBoxPitch && !p.hasBox && !p.soldOut ? (
+      {p.seasonClosed ? (
+        <View style={[styles.pad, { paddingTop: 8 }]}>
+          <Text style={styles.desc}>
+            {p.seasonClosedRegistered ? PRE_REGISTERED_NOTE : SHOP_SEASON_CLOSED_NOTE}
+          </Text>
+        </View>
+      ) : null}
+      {!p.seasonClosed && !p.hideBoxPitch && !p.hasBox && !p.soldOut ? (
         <View style={{ marginTop: 20 }}>
           <BoxPitch items={[p.item]} cta="Start a box with it" onPress={p.onStartBoxWithIt} />
         </View>

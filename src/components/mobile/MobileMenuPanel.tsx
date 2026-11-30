@@ -18,6 +18,12 @@ import { useSession } from '../../hooks/useSession';
 import { useBoxGlance, NOT_HELD_COPY } from '../../hooks/useBoxGlance';
 import { usePaymentGate } from '../../hooks/usePaymentGate';
 import { useStorefrontHomeMode } from '../../hooks/useStorefrontHomeMode';
+import { useStorefrontInterest } from '../../hooks/useStorefrontInterest';
+import {
+  PASSOVER_NOTIFY_INTEREST,
+  PRE_REGISTER_PASSOVER_CTA_LABEL,
+  PRE_REGISTERED_CTA_LABEL,
+} from '../../constants/pilotHolidays';
 import { getHanukkahConfig, peekHanukkahConfig } from '../../services/firestore/config';
 import { useStorefrontLeave } from '../storefront/storefrontLeaveContext';
 import { isStorefrontRavOpenable, useStorefrontRav } from '../storefront/storefrontRavContext';
@@ -35,8 +41,8 @@ type Nav = StackNavigationProp<MainStackParamList>;
 type Props = { visible: boolean; onClose: () => void };
 
 /**
- * The phone menu from the mockups: your box first, then Shop (accordion), Send a gift,
- * Learn, You. Replaces StorefrontMobileNav when the mobile layouts are on.
+ * Phone menu: box/closed card, Shop/Browse accordion, gift or Passover CTA,
+ * Learn (candles + dreidel), You. Replaces StorefrontMobileNav when mobile layouts are on.
  */
 export function MobileMenuPanel({ visible, onClose }: Props) {
   if (!visible) return null;
@@ -74,6 +80,7 @@ function Panel({ onClose }: { onClose: () => void }) {
   const homeMode = useStorefrontHomeMode(lockAt, startsOn);
   const shopMode = homeMode === 'shop';
   const shopHasBoxOrder = resolveShopHasBoxOrder(homeMode, openOrder);
+  const passoverInterest = useStorefrontInterest(PASSOVER_NOTIFY_INTEREST);
   const userEmail = useAuthStore((s) => s.user?.email ?? null);
   const [shopOpen, setShopOpen] = useState(false);
   const { items: catalog } = useCatalog();
@@ -150,8 +157,8 @@ function Panel({ onClose }: { onClose: () => void }) {
     ) : (
       <BoxSummary
         size="sm"
-        title="Shop the collection"
-        sub="Candles, dreidels, and more — ready to ship"
+        title="Shop is closed for the season"
+        sub="Browse the collection · Passover is next"
         items={thumbItems}
         onPress={() => goCategory('collection')}
         link={<Chevron />}
@@ -187,11 +194,21 @@ function Panel({ onClose }: { onClose: () => void }) {
         <ScrollView contentContainerStyle={[styles.body, { paddingBottom: 140 + insets.bottom }]}>
           {boxCard}
 
-          <Row label="Shop" chevron="⌄" onPress={() => setShopOpen((v) => !v)} open={shopOpen} />
+          <Row
+            label={shopMode ? 'Browse the Hanukkah collection' : 'Shop'}
+            chevron="⌄"
+            onPress={() => setShopOpen((v) => !v)}
+            open={shopOpen}
+          />
           {shopOpen ? (
             <>
               <View style={styles.cats}>
-                {STOREFRONT_CATEGORIES.filter((c) => c.slug !== 'collection' && c.slug !== 'other').map((c) => {
+                {STOREFRONT_CATEGORIES.filter((c) => {
+                  if (c.slug === 'collection' || c.slug === 'other') return false;
+                  // Season-closed: skip sale aisle — nothing is for sale.
+                  if (shopMode && c.slug === 'on-sale') return false;
+                  return true;
+                }).map((c) => {
                   const thumb = catThumbs[c.slug];
                   return (
                     <Pressable key={c.slug} onPress={() => goCategory(c.slug)} accessibilityRole="button" style={styles.cat}>
@@ -210,12 +227,26 @@ function Panel({ onClose }: { onClose: () => void }) {
                 })}
               </View>
               <Pressable onPress={() => goCategory('collection')} accessibilityRole="button" style={styles.all}>
-                <Text style={styles.allText}>Shop everything ›</Text>
+                <Text style={styles.allText}>{shopMode ? 'See everything ›' : 'Shop everything ›'}</Text>
               </Pressable>
             </>
           ) : null}
 
-          <Row label="Send a gift" sub="A box for another family" onPress={() => go(() => (leave ? leave({ type: 'service', id: 'gift' }) : navigation.navigate('GiftLanding')))} />
+          {shopMode ? (
+            <Row
+              label={passoverInterest.marked ? PRE_REGISTERED_CTA_LABEL : PRE_REGISTER_PASSOVER_CTA_LABEL}
+              onPress={() => {
+                passoverInterest.toggle();
+                onClose();
+              }}
+            />
+          ) : (
+            <Row
+              label="Send a gift"
+              sub="A box for another family"
+              onPress={() => go(() => (leave ? leave({ type: 'service', id: 'gift' }) : navigation.navigate('GiftLanding')))}
+            />
+          )}
 
           <Text style={styles.group}>Learn</Text>
           <Row label="How to light the candles" onPress={() => go(() => navigation.navigate('StorefrontHowToLightCandles'))} />
@@ -230,7 +261,7 @@ function Panel({ onClose }: { onClose: () => void }) {
           />
           <Row
             label="Ask Rav"
-            sub="Questions about your box or Hanukkah"
+            sub={shopMode ? 'Questions about the collection or Hanukkah' : 'Questions about your box or Hanukkah'}
             lead={
               <View style={styles.ravIcon}>
                 <Icon icon={icons.childReaching} size={16} color={m.ink} />

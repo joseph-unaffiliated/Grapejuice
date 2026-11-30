@@ -23,7 +23,16 @@ import { icons } from '../../constants/icons';
 import { BrandLoadingMark } from '../../components/brand/BrandLoadingMark';
 import { useCatalogAvailabilityMap } from '../../hooks/useCatalogAvailabilityMap';
 import { useArrivesByWithWait } from '../../hooks/useArrivesByWithWait';
-import { useStorefrontHomeMode } from '../../hooks/useStorefrontHomeMode';
+import { shopCommerceOpen, useStorefrontHomeMode } from '../../hooks/useStorefrontHomeMode';
+import { useStorefrontInterest } from '../../hooks/useStorefrontInterest';
+import {
+  PASSOVER_NOTIFY_INTEREST,
+  PRE_REGISTER_PASSOVER_CTA_LABEL,
+  PRE_REGISTERED_CTA_LABEL,
+  PRE_REGISTERED_NOTE,
+  SHOP_SEASON_CLOSED_LABEL,
+  SHOP_SEASON_CLOSED_NOTE,
+} from '../../constants/pilotHolidays';
 import { getHanukkahConfig, peekHanukkahConfig } from '../../services/firestore/config';
 import {
   marketplaceCartCount,
@@ -68,7 +77,10 @@ export function StorefrontCartScreen() {
   const [startsOn, setStartsOn] = useState<string | null>(
     () => peekHanukkahConfig()?.startsOn ?? null
   );
-  const shopMode = useStorefrontHomeMode(lockAt, startsOn) === 'shop';
+  const homeMode = useStorefrontHomeMode(lockAt, startsOn);
+  const shopMode = homeMode === 'shop';
+  const seasonClosed = shopMode && !shopCommerceOpen(homeMode);
+  const passoverInterest = useStorefrontInterest(PASSOVER_NOTIFY_INTEREST);
   const {
     items: catalog,
     byId: availabilityById,
@@ -169,7 +181,7 @@ export function StorefrontCartScreen() {
     const issues: Record<string, string | undefined> = {};
     for (const [id, issue] of Object.entries(lineIssues)) issues[id] = issue.message;
     return (
-      <StorefrontChrome hideServicesNav hideSearchAndRav hideFooter={lineItems.length > 0}>
+      <StorefrontChrome hideServicesNav hideSearchAndRav hideFooter={lineItems.length > 0 && !seasonClosed}>
         <MobileBoundary screen="cart" fallback={<View style={styles.empty}><Text style={styles.title}>Cart</Text></View>}>
           <MobileCartBody
             lines={lineItems}
@@ -188,8 +200,60 @@ export function StorefrontCartScreen() {
             onShop={() => goCategory('collection')}
             hasBox={hasStartedBoxForMobile && !shopMode}
             shopMode={shopMode}
+            seasonClosed={seasonClosed}
+            seasonClosedRegistered={passoverInterest.marked}
+            onSeasonClosedCta={() => passoverInterest.toggle()}
           />
         </MobileBoundary>
+      </StorefrontChrome>
+    );
+  }
+
+  if (seasonClosed) {
+    return (
+      <StorefrontChrome>
+        <View style={styles.page}>
+          {isDesktop ? (
+            <View style={styles.breadcrumb}>
+              <Text style={styles.crumbLink} onPress={goHome} accessibilityRole="link">
+                Store
+              </Text>
+              <Text style={styles.crumbSep}> / </Text>
+              <Text style={styles.crumbCurrent}>Cart</Text>
+            </View>
+          ) : null}
+          <View style={styles.empty} accessibilityRole="summary">
+            <View style={styles.iconWrap}>
+              <Icon icon={icons.cart} size={28} color={semanticColors.logoDark} />
+            </View>
+            <Text style={styles.title}>{SHOP_SEASON_CLOSED_LABEL}</Text>
+            <Text style={styles.body}>
+              {passoverInterest.marked ? PRE_REGISTERED_NOTE : SHOP_SEASON_CLOSED_NOTE}
+            </Text>
+            <View style={styles.ctas}>
+              <TouchableOpacity
+                style={styles.ctaPrimary}
+                onPress={() => passoverInterest.toggle()}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  passoverInterest.marked ? PRE_REGISTERED_CTA_LABEL : PRE_REGISTER_PASSOVER_CTA_LABEL
+                }
+              >
+                <Text style={styles.ctaPrimaryText}>
+                  {passoverInterest.marked ? PRE_REGISTERED_CTA_LABEL : PRE_REGISTER_PASSOVER_CTA_LABEL}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.ctaSecondary}
+                onPress={() => goCategory('collection')}
+                accessibilityRole="button"
+                accessibilityLabel="Browse the collection"
+              >
+                <Text style={styles.ctaSecondaryText}>Browse the collection</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
       </StorefrontChrome>
     );
   }

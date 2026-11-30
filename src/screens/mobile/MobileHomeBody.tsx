@@ -6,6 +6,12 @@ import { Icon } from '../../components/ui/Icon';
 import { icons } from '../../constants/icons';
 import { STOREFRONT_HERO } from '../../constants/storefrontMedia';
 import { StorefrontWebVideo } from '../../components/storefront/StorefrontWebVideo';
+import { boxJourneyCopy } from '../../components/storefront/StorefrontHeroJourneyTimeline';
+import {
+  PRE_REGISTER_PASSOVER_CTA_LABEL,
+  PRE_REGISTERED_CTA_LABEL,
+  PRE_REGISTERED_NOTE,
+} from '../../constants/pilotHolidays';
 import { BOX_DISPLAY_SECTIONS } from '../../constants/boxDisplaySections';
 import type { CatalogItem } from '../../types/pilot';
 import type { MainStackParamList } from '../../navigation/types';
@@ -21,6 +27,7 @@ import { OUR_STORY_STRIP_BODY } from '../../components/storefront/StorefrontOurS
 import { isStorefrontRavOpenable, useStorefrontRav } from '../../components/storefront/storefrontRavContext';
 import { getHanukkahStatus } from '../../services/hanukkah/dates';
 import { clearFamilyOrderToken, familyOrderOpen } from '../../constants/familyOrder';
+import { usePreviewNow } from '../../hooks/useUserStatePreview';
 
 type Nav = StackNavigationProp<MainStackParamList>;
 
@@ -32,6 +39,7 @@ type Props = {
   goMyBox: () => void;
   goGift: () => void;
   startsOn: string | null;
+  lockAt?: string | null;
   /** Post-lock pure shop — no build-box CTAs / free-shipping trust. */
   shopMode?: boolean;
   shopHasBoxOrder?: boolean;
@@ -67,6 +75,7 @@ export function MobileHomeBody({
   goMyBox,
   goGift,
   startsOn,
+  lockAt = null,
   shopMode = false,
   shopHasBoxOrder = false,
   shopOrderCtaLabel = null,
@@ -76,6 +85,7 @@ export function MobileHomeBody({
 }: Props) {
   const navigation = useNavigation<Nav>();
   const { width } = useWindowDimensions();
+  const now = usePreviewNow();
   const glance = useBoxGlance();
   const { openRav } = useStorefrontRav();
   const { byId: availability } = useCatalogAvailabilityMap();
@@ -126,7 +136,18 @@ export function MobileHomeBody({
     if (!startsOn) return null;
     return new Date(startsOn).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' });
   }, [startsOn]);
-  const beforeHanukkah = getHanukkahStatus(startsOn).phase === 'before';
+  const beforeHanukkah = getHanukkahStatus(startsOn, now).phase === 'before';
+  /** Same countdown + tagline as desktop StorefrontHero in shop mode. */
+  const shopHero = useMemo(() => {
+    if (!shopMode) return null;
+    const countdown = startsOn
+      ? boxJourneyCopy({ startsOn, lockAt, estimatedDeliveryBy: null }, now).headline
+      : null;
+    return {
+      headline: countdown ?? STOREFRONT_HERO.headline ?? 'Hanukkah',
+      body: STOREFRONT_HERO.body ?? 'Everything you need, delivered straight to your home',
+    };
+  }, [shopMode, startsOn, lockAt, now]);
 
   const topPicks = useMemo(() => {
     const soldLast = (a: CatalogItem, b: CatalogItem) => {
@@ -207,15 +228,14 @@ export function MobileHomeBody({
         </View>
       </View>
       ) : null}
-      {isNew && shopMode && !shopHasBoxOrder ? (
+      {isNew && shopMode && !shopHasBoxOrder && shopHero ? (
       <View style={styles.hero}>
-        <Text style={styles.heroH1} {...balanceProps}>
-          Hanukkah, delivered to your door.
+        <Text style={styles.shopHeroH1} {...balanceProps}>
+          {shopHero.headline}
         </Text>
         <Text style={styles.lede} {...balanceProps}>
-          Shop candles, dreidels, and more — ready to ship for the holiday{beforeHanukkah && firstNight ? ` (first night ${firstNight})` : ''}.
+          {shopHero.body}
         </Text>
-        <MobileButton label="Browse the collection" onPress={() => goCategory('collection')} height={54} />
       </View>
       ) : null}
       {hasBox && !shopMode ? (
@@ -249,10 +269,21 @@ export function MobileHomeBody({
         <Text style={[mType.eyebrow, { marginBottom: 2 }]}>Your order</Text>
         <Text style={styles.heroH1} {...balanceProps}>Your Hanukkah box is locked</Text>
         <Text style={styles.lede} {...balanceProps}>
-          Browse what’s still in stock, or check on your box.
+          Track your box, or pre-register for Passover 2027.
         </Text>
-        <MobileButton label={shopOrderCtaLabel ?? 'View order'} onPress={onShopOrderCta ?? goMyBox} height={54} />
-        <MobileButton label="Browse the collection" onPress={() => goCategory('collection')} variant="secondary" height={54} />
+        {onPassoverRegister ? (
+          <MobileButton
+            label={passoverRegistered ? PRE_REGISTERED_CTA_LABEL : PRE_REGISTER_PASSOVER_CTA_LABEL}
+            onPress={onPassoverRegister}
+            height={54}
+          />
+        ) : null}
+        <MobileButton
+          label={shopOrderCtaLabel ?? 'View order'}
+          onPress={onShopOrderCta ?? goMyBox}
+          variant="secondary"
+          height={54}
+        />
       </View>
       ) : null}
     </View>
@@ -261,6 +292,12 @@ export function MobileHomeBody({
   return (
     <View>
       {hero}
+
+      {shopMode && isNew && !shopHasBoxOrder ? (
+        <View style={styles.heroDividerWrap} accessibilityElementsHidden>
+          <View style={styles.heroDivider} />
+        </View>
+      ) : null}
 
       {isNew && !shopMode ? (
         <>
@@ -306,7 +343,7 @@ export function MobileHomeBody({
         </>
       ) : null}
 
-      {topPicks.length ? (
+      {shopMode || topPicks.length ? (
         <View
           style={[
             styles.band,
@@ -318,22 +355,99 @@ export function MobileHomeBody({
             },
           ]}
         >
-          <SectionHead title="Top picks" link="See all" onPress={() => goCategory('collection')} />
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.railScroll}
-            contentContainerStyle={styles.rail}
-          >
-            {topPicks.map((it) => (
-              <ProductTileMobile key={it.id} item={it} width={150} status={stockStatus(availability[it.id])} onPress={() => openProduct(it.id)} />
-            ))}
-          </ScrollView>
+          {shopMode ? (
+            <View style={styles.closedHead}>
+              <View style={[styles.secRow, styles.closedSecRow]}>
+                <Text style={[styles.sectionHeadline, styles.secTitle]} {...balanceProps}>
+                  Shop is closed for the season
+                </Text>
+                <Pressable onPress={() => goCategory('collection')} accessibilityRole="button" hitSlop={8}>
+                  <Text style={styles.link}>See all</Text>
+                </Pressable>
+              </View>
+              <Text style={[styles.lede, styles.closedLede]} {...balanceProps}>
+                The store will reopen in the early spring with our Passover collection.
+                {onPassoverRegister ? (
+                  <>
+                    {' '}
+                    <Text style={styles.linkInline} onPress={onPassoverRegister} accessibilityRole="link">
+                      {passoverRegistered ? PRE_REGISTERED_CTA_LABEL : 'Pre-register now.'}
+                    </Text>
+                  </>
+                ) : null}
+              </Text>
+            </View>
+          ) : (
+            <SectionHead
+              title="Top picks"
+              link="See all"
+              onPress={() => goCategory('collection')}
+            />
+          )}
+          {topPicks.length ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.railScroll}
+              contentContainerStyle={styles.rail}
+            >
+              {topPicks.map((it) => (
+                <ProductTileMobile
+                  key={it.id}
+                  item={it}
+                  width={150}
+                  /** Season-closed browse: no sold-out stamps — headline carries that. */
+                  status={shopMode ? null : stockStatus(availability[it.id], it)}
+                  onPress={() => openProduct(it.id)}
+                />
+              ))}
+            </ScrollView>
+          ) : null}
         </View>
       ) : null}
 
-      <View style={[styles.band, topPicks.length ? styles.bandAfterRail : null]}>
-        <SectionHead title="Shop by category" link="Shop all" onPress={() => goCategory('collection')} />
+      {shopMode && onPassoverRegister ? (
+        <View style={[styles.band, styles.seasonGap]}>
+          <View style={styles.giftBand}>
+            <Image source={PASSOVER_PLATE} style={styles.passoverPhoto} resizeMode="cover" />
+            <View style={styles.giftPad}>
+              <Text style={styles.bandH2} {...balanceProps}>Passover 2027 is coming</Text>
+              <Text style={[styles.sub, { fontSize: 14.5 }]} {...balanceProps}>
+                We’re planning the next family box. Pre-register for early access and discounts when Passover releases.
+              </Text>
+              <MobileButton
+                label={passoverRegistered ? PRE_REGISTERED_CTA_LABEL : PRE_REGISTER_PASSOVER_CTA_LABEL}
+                note={passoverRegistered ? PRE_REGISTERED_NOTE : undefined}
+                onPress={onPassoverRegister}
+                height={48}
+                style={{ marginTop: 8 }}
+              />
+            </View>
+          </View>
+        </View>
+      ) : null}
+
+      {shopMode ? (
+        <View style={[styles.band, styles.seasonGap]}>
+          <View style={styles.story}>
+            <Text style={mType.eyebrow}>Our story</Text>
+            <Text style={styles.quote} {...balanceProps}>Making it your own doesn't mean doing it alone.</Text>
+            <Text style={[styles.lede, { fontSize: 14.5 }]}>{OUR_STORY_STRIP_BODY}</Text>
+            <MobileButton label="Read our story" onPress={() => navigation.navigate('StorefrontOurStory')} height={48} style={{ marginTop: 6 }} />
+          </View>
+        </View>
+      ) : null}
+
+      <View
+        ref={shopMode ? endRef : undefined}
+        collapsable={false}
+        style={[styles.band, topPicks.length && !shopMode ? styles.bandAfterRail : styles.seasonGap]}
+      >
+        <SectionHead
+          title={shopMode ? 'Browse the Hanukkah Collection' : 'Shop by category'}
+          link="Shop all"
+          onPress={() => goCategory('collection')}
+        />
         <View style={styles.cats}>
           {(
             [
@@ -355,6 +469,39 @@ export function MobileHomeBody({
         </View>
       </View>
 
+      {shopMode ? (
+        <View style={[styles.seasonGap, { paddingBottom: 8 }]}>
+          <Pressable onPress={askRav} accessibilityRole="button" style={styles.ask}>
+            <View style={styles.askIcon}>
+              <Icon icon={icons.childReaching} size={17} color={m.ink} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.askTitle}>Questions? Ask Rav</Text>
+              <Text style={styles.askSub}>Which menorah ships soon? Do you still have candles?</Text>
+            </View>
+            <Text style={styles.chev}>›</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {shopMode && onPassoverRegister ? (
+        <View style={[styles.pad, styles.seasonGap, styles.passoverCta]}>
+          <Text style={styles.sectionHeadline} {...balanceProps}>
+            Passover 2027
+          </Text>
+          <Text style={styles.lede} {...balanceProps}>
+            Pre-register for early access and discounts when the next family box releases.
+          </Text>
+          <MobileButton
+            label={passoverRegistered ? PRE_REGISTERED_CTA_LABEL : PRE_REGISTER_PASSOVER_CTA_LABEL}
+            note={passoverRegistered ? PRE_REGISTERED_NOTE : undefined}
+            onPress={onPassoverRegister}
+            height={54}
+            style={{ alignSelf: 'stretch' }}
+          />
+        </View>
+      ) : null}
+
       {!shopMode ? (
         <View ref={endRef} collapsable={false} style={[styles.band, { paddingTop: 12 }]}>
           <View style={styles.giftBand}>
@@ -366,53 +513,31 @@ export function MobileHomeBody({
             </View>
           </View>
         </View>
-      ) : (
-        <View ref={endRef} collapsable={false} />
-      )}
+      ) : null}
 
-      <View style={[styles.band, { paddingTop: 8, paddingBottom: 28 }]}>
-        <View style={styles.story}>
-          <Text style={mType.eyebrow}>Our story</Text>
-          <Text style={styles.quote} {...balanceProps}>Making it your own doesn't mean doing it alone.</Text>
-          <Text style={[styles.lede, { fontSize: 14.5 }]}>{OUR_STORY_STRIP_BODY}</Text>
-          <MobileButton label="Read our story" onPress={() => navigation.navigate('StorefrontOurStory')} height={48} style={{ marginTop: 6 }} />
+      {!shopMode ? (
+        <View style={[styles.band, { paddingTop: 8, paddingBottom: 28 }]}>
+          <View style={styles.story}>
+            <Text style={mType.eyebrow}>Our story</Text>
+            <Text style={styles.quote} {...balanceProps}>Making it your own doesn't mean doing it alone.</Text>
+            <Text style={[styles.lede, { fontSize: 14.5 }]}>{OUR_STORY_STRIP_BODY}</Text>
+            <MobileButton label="Read our story" onPress={() => navigation.navigate('StorefrontOurStory')} height={48} style={{ marginTop: 6 }} />
+          </View>
         </View>
-      </View>
+      ) : null}
 
-      <View style={{ paddingBottom: shopMode ? 28 : 8 }}>
-        <Pressable onPress={askRav} accessibilityRole="button" style={styles.ask}>
-          <View style={styles.askIcon}>
-            <Icon icon={icons.childReaching} size={17} color={m.ink} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.askTitle}>Questions? Ask Rav</Text>
-            <Text style={styles.askSub}>
-              {shopMode
-                ? 'Which menorah ships soon? Do you still have candles?'
-                : 'What candles do we need? Can I swap the book?'}
-            </Text>
-          </View>
-          <Text style={styles.chev}>›</Text>
-        </Pressable>
-      </View>
-
-      {shopMode && onPassoverRegister ? (
-        <View style={[styles.band, { paddingTop: 8, paddingBottom: 40 }]}>
-          <View style={styles.giftBand}>
-            <Image source={PASSOVER_PLATE} style={styles.passoverPhoto} resizeMode="cover" />
-            <View style={styles.giftPad}>
-              <Text style={styles.bandH2} {...balanceProps}>Passover 2027 is coming</Text>
-              <Text style={[styles.sub, { fontSize: 14.5 }]} {...balanceProps}>
-                Pre-register for early access and discounts when the boxes are released.
-              </Text>
-              <MobileButton
-                label={passoverRegistered ? 'You’re on the list' : 'Pre-register for Passover'}
-                onPress={onPassoverRegister}
-                height={48}
-                style={{ marginTop: 8 }}
-              />
+      {!shopMode ? (
+        <View style={{ paddingBottom: 8 }}>
+          <Pressable onPress={askRav} accessibilityRole="button" style={styles.ask}>
+            <View style={styles.askIcon}>
+              <Icon icon={icons.childReaching} size={17} color={m.ink} />
             </View>
-          </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.askTitle}>Questions? Ask Rav</Text>
+              <Text style={styles.askSub}>What candles do we need? Can I swap the book?</Text>
+            </View>
+            <Text style={styles.chev}>›</Text>
+          </Pressable>
         </View>
       ) : null}
 
@@ -436,7 +561,7 @@ export function MobileHomeBody({
 function SectionHead({ title, link, onPress }: { title: string; link: string; onPress: () => void }) {
   return (
     <View style={styles.secRow}>
-      <Text style={styles.bandH2}>{title}</Text>
+      <Text style={[styles.bandH2, styles.secTitle]} {...balanceProps}>{title}</Text>
       <Pressable onPress={onPress} accessibilityRole="button" hitSlop={8}>
         <Text style={styles.link}>{link}</Text>
       </Pressable>
@@ -508,11 +633,19 @@ const styles = StyleSheet.create({
   band: { paddingVertical: 36 },
   /** After a product rail that already ended flush — one gap, not band+band. */
   bandAfterRail: { paddingTop: 28 },
+  /** Shared vertical rhythm for season-closed home sections. */
+  seasonGap: { paddingTop: 28 },
   cream: { backgroundColor: m.beige },
   bandH2: { fontSize: 22, lineHeight: 27, letterSpacing: -0.5, color: m.ink, ...mFont(500) },
   lede: { fontSize: 15.5, lineHeight: 23, color: m.body, ...mFont(300) },
   sub: { fontSize: 14, lineHeight: 20, color: m.muted, ...mFont(300) },
+  /** Closed products head — room before the product rail. */
+  closedHead: { gap: 6, marginBottom: 18 },
+  closedSecRow: { marginBottom: 0 },
+  closedLede: { paddingHorizontal: mGutter },
+  passoverCta: { paddingBottom: 40, alignItems: 'stretch', gap: 12 },
   link: { fontSize: 13, color: m.goldDark, textDecorationLine: 'underline', ...mFont(400) },
+  linkInline: { color: m.goldDark, textDecorationLine: 'underline', ...mFont(500) },
   fill: { width: '100%', height: '100%' },
   familyUnlock: {
     marginHorizontal: mGutter,
@@ -532,7 +665,28 @@ const styles = StyleSheet.create({
   mosaicPair: { flexDirection: 'row', gap: 4, flex: 1 },
   mosaicCell: { flex: 1, backgroundColor: m.img },
   hero: { paddingHorizontal: mGutter, paddingTop: 34, paddingBottom: 26, gap: 12 },
+  /** Thin gold rule between shop countdown and closed collection. */
+  heroDividerWrap: {
+    paddingHorizontal: mGutter,
+    paddingTop: 4,
+    paddingBottom: 4,
+  },
+  heroDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: m.gold,
+    width: '100%',
+  },
   heroH1: { fontSize: 32, lineHeight: 36, letterSpacing: -1, color: m.ink, ...mFont(400) },
+  /** Shop countdown — stacked like desktop hero (“N days / until hanukkah”). */
+  shopHeroH1: {
+    fontSize: 40,
+    lineHeight: 38,
+    letterSpacing: -0.8,
+    color: m.ink,
+    ...mFont(500),
+  },
+  /** Match Ask Rav strip headline scale on phone + desktop closed/Passover heads. */
+  sectionHeadline: { fontSize: 24, lineHeight: 29, letterSpacing: -0.6, color: m.ink, ...mFont(500) },
   h1Gold: { color: m.goldDark },
   trust: { gap: 8, marginTop: 8 },
   trustRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -553,14 +707,15 @@ const styles = StyleSheet.create({
   stepNText: { color: m.goldDark, fontSize: 15, ...mFont(500) },
   stepTitle: { fontSize: 16, lineHeight: 21, color: m.ink, ...mFont(500) },
   stepText: { fontSize: 14, lineHeight: 20, color: m.muted, ...mFont(300) },
-  secRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: mGutter, marginBottom: 14 },
+  secRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, paddingHorizontal: mGutter, marginBottom: 14 },
+  secTitle: { flex: 1, flexShrink: 1 },
   cats: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: mGutter },
   cat: { borderRadius: 14, overflow: 'hidden', backgroundColor: m.img },
   catLabel: { position: 'absolute', left: 10, bottom: 10, backgroundColor: m.white, borderRadius: 14, paddingHorizontal: 11, paddingVertical: 5 },
   catLabelText: { fontSize: 13.5, lineHeight: 17, color: m.ink, ...mFont(400) },
   /** Keep the horizontal rail from growing a tall empty flex box on web. */
   railScroll: { flexGrow: 0 },
-  rail: { paddingHorizontal: mGutter, gap: 12, paddingBottom: 4 },
+  rail: { paddingHorizontal: mGutter, gap: 16, paddingBottom: 4 },
   giftBand: { marginHorizontal: mGutter, borderRadius: 16, overflow: 'hidden', backgroundColor: m.beige },
   giftPhoto: { width: '100%', height: 260 },
   /** Landscape seder plate — shorter than the gift doorstep still. */

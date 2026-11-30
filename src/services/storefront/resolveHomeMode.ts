@@ -111,6 +111,16 @@ export function homeModeArgsForPreview(
   }
 }
 
+/**
+ * Whether à la carte cart/checkout is open in post-lock shop chrome.
+ * Flip to `true` when seasonal marketplace selling resumes.
+ * Browse (PDPs, rails, categories) stays available either way.
+ */
+export function shopCommerceOpen(mode: StorefrontHomeMode | string): boolean {
+  if (mode === 'shop' || mode === 'locked') return false;
+  return true;
+}
+
 /** Pure home/chrome mode — same rules for Live and admin personas. */
 export function resolveStorefrontHomeMode(args: StorefrontHomeModeArgs): StorefrontHomeMode {
   const {

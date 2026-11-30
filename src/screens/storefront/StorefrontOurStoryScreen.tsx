@@ -16,7 +16,7 @@ import {
   BMITZVAH_STRIP_HEADLINE,
   BMITZVAH_STRIP_PRIMARY_LABEL,
 } from '../../constants/storefrontBMitzvahCopy';
-import { storefrontBuildBoxStripCopy } from '../../constants/storefrontBuildBoxStripCopy';
+import { storefrontPassoverStripCopy } from '../../constants/storefrontBuildBoxStripCopy';
 import { PASSOVER_NOTIFY_INTEREST } from '../../constants/pilotHolidays';
 import { useMobileLayout } from '../../hooks/useMobileLayout';
 import { useStorefrontHomeMode } from '../../hooks/useStorefrontHomeMode';
@@ -43,7 +43,7 @@ export function StorefrontOurStoryScreen() {
   const bmitzvahLabel = bmitzvah.marked ? "You're interested!" : BMITZVAH_STRIP_PRIMARY_LABEL;
   const mobileLayout = useMobileLayout();
   const shopStrip = shopMode
-    ? storefrontBuildBoxStripCopy('shop', passoverInterest.marked)
+    ? storefrontPassoverStripCopy(passoverInterest.marked)
     : null;
 
   useEffect(() => {
@@ -73,6 +73,7 @@ export function StorefrontOurStoryScreen() {
       buildBoxHeadline={shopStrip?.headline ?? 'build your hanukkah box'}
       buildBoxBody={shopStrip?.body}
       buildBoxCtaLabel={shopStrip?.ctaLabel}
+      buildBoxCtaNote={shopStrip?.ctaNote}
       buildBoxBackgroundSource={shopStrip?.backgroundSource}
       buildBoxOnPress={shopMode ? passoverInterest.toggle : undefined}
       mobileKit

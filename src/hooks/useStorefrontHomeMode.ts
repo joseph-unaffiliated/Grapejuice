@@ -16,12 +16,13 @@ import { useGiftIntentStore } from '../stores/giftIntentStore';
 import {
   homeModeArgsForPreview,
   resolveStorefrontHomeMode,
+  shopCommerceOpen,
   type StorefrontHomeMode,
   type StorefrontHomeModeArgs,
 } from '../services/storefront/resolveHomeMode';
 
 export type { StorefrontHomeMode, StorefrontHomeModeArgs };
-export { homeModeArgsForPreview, resolveStorefrontHomeMode };
+export { homeModeArgsForPreview, resolveStorefrontHomeMode, shopCommerceOpen };
 
 /**
  * Home + services-nav mode from preview overlays, live auth/box/payment/lock,

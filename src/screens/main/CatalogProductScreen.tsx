@@ -26,7 +26,16 @@ import {
   usePreviewNow,
   usePreviewedHasStartedBox,
 } from '../../hooks/useUserStatePreview';
-import { useStorefrontHomeMode } from '../../hooks/useStorefrontHomeMode';
+import { shopCommerceOpen, useStorefrontHomeMode } from '../../hooks/useStorefrontHomeMode';
+import { useStorefrontInterest } from '../../hooks/useStorefrontInterest';
+import {
+  PASSOVER_NOTIFY_INTEREST,
+  PRE_REGISTER_PASSOVER_CTA_LABEL,
+  PRE_REGISTERED_CTA_LABEL,
+  PRE_REGISTERED_NOTE,
+  SHOP_SEASON_CLOSED_LABEL,
+  SHOP_SEASON_CLOSED_NOTE,
+} from '../../constants/pilotHolidays';
 import { useLiveBoxLocked } from '../../hooks/useLiveBoxLocked';
 import { usePublishRavSurface } from '../../hooks/usePublishRavSurface';
 import { formatCatalogDollars, buildDefaultLineItems } from '../../services/box/buildDefaultBox';
@@ -171,7 +180,11 @@ export function CatalogProductScreen() {
   );
   const locked = useLiveBoxLocked(lockAt);
   /** Post-lock shop: buy à la carte even if a Hanukkah box exists (no add/swap into box). */
-  const shopCheckout = useStorefrontHomeMode(lockAt, startsOn) === 'shop';
+  const homeMode = useStorefrontHomeMode(lockAt, startsOn);
+  const shopCheckout = homeMode === 'shop';
+  const commerceOpen = shopCommerceOpen(homeMode);
+  const seasonClosed = shopCheckout && !commerceOpen;
+  const passoverInterest = useStorefrontInterest(PASSOVER_NOTIFY_INTEREST);
   const hasStartedBox = hasStartedBoxRaw && !shopCheckout;
   const [shipWindow, setShipWindow] = useState(() => {
     const cached = peekHanukkahConfig();
@@ -521,23 +534,27 @@ export function CatalogProductScreen() {
     !shopCheckout && !hasStartedBox && isBoxOnly && !marketplaceBlocked;
   const boxBlocked = hasStartedBox && boxSoldOut;
 
-  const primaryLabel = marketplaceBlocked || boxBlocked
-    ? 'Sold out'
-    : marketplaceBoxOnlyPath
-      ? memberCents > 0
-        ? `Add to a box (${formatCatalogDollars(memberCents)})`
-        : 'Add to a box'
-      : inCart && !hasStartedBox
-        ? 'Add another'
-        : hasStartedBox
-          ? boxUnitCents > 0
-            ? `Add to box (+${formatCatalogDollars(boxUnitCents)})`
-            : 'Add to box'
-          : shopCheckout
-            ? 'Add to cart'
-            : nonMemberCents > 0
-              ? `Add to cart (${formatCatalogDollars(nonMemberCents)})`
-              : 'Add to cart';
+  const primaryLabel = seasonClosed
+    ? passoverInterest.marked
+      ? PRE_REGISTERED_CTA_LABEL
+      : PRE_REGISTER_PASSOVER_CTA_LABEL
+    : marketplaceBlocked || boxBlocked
+      ? 'Sold out'
+      : marketplaceBoxOnlyPath
+        ? memberCents > 0
+          ? `Add to a box (${formatCatalogDollars(memberCents)})`
+          : 'Add to a box'
+        : inCart && !hasStartedBox
+          ? 'Add another'
+          : hasStartedBox
+            ? boxUnitCents > 0
+              ? `Add to box (+${formatCatalogDollars(boxUnitCents)})`
+              : 'Add to box'
+            : shopCheckout
+              ? 'Add to cart'
+              : nonMemberCents > 0
+                ? `Add to cart (${formatCatalogDollars(nonMemberCents)})`
+                : 'Add to cart';
 
   const secondaryLabel = hasStartedBox
     ? inBox
@@ -547,9 +564,9 @@ export function CatalogProductScreen() {
       ? `Buy with a box (${formatCatalogDollars(memberCents)})`
       : 'Buy with a box';
 
-  const showMarketplaceQty = !hasStartedBox && inMarketplaceCart && directOk;
+  const showMarketplaceQty = !seasonClosed && !hasStartedBox && inMarketplaceCart && directOk;
   const showInBoxControls = hasStartedBox && inBox;
-  const showSecondary = shopCheckout || marketplaceBlocked || marketplaceBoxOnlyPath || boxBlocked
+  const showSecondary = seasonClosed || shopCheckout || marketplaceBlocked || marketplaceBoxOnlyPath || boxBlocked
     ? false
     : showInBoxControls
       ? inBoxSwapOptions.length > 0
@@ -567,19 +584,27 @@ export function CatalogProductScreen() {
     marketplaceBlocked || saving || (!directOk && !marketplaceBoxOnlyPath);
   const boxPrimaryDisabled = locked || saving || boxBlocked;
 
-  const onPrimaryPress = marketplaceBlocked || boxBlocked
-    ? () => undefined
-    : marketplaceBoxOnlyPath
-      ? buyWithBox
-      : hasStartedBox
-        ? addToBox
-        : addToCart;
+  const onPrimaryPress = seasonClosed
+    ? () => {
+        passoverInterest.toggle();
+      }
+    : marketplaceBlocked || boxBlocked
+      ? () => undefined
+      : marketplaceBoxOnlyPath
+        ? buyWithBox
+        : hasStartedBox
+          ? addToBox
+          : addToCart;
 
   const onSecondaryPress = hasStartedBox
     ? () => setSwapModalOpen(true)
     : buyWithBox;
 
-  const primaryDisabled = hasStartedBox ? boxPrimaryDisabled : marketplacePrimaryDisabled;
+  const primaryDisabled = seasonClosed
+    ? false
+    : hasStartedBox
+      ? boxPrimaryDisabled
+      : marketplacePrimaryDisabled;
 
   if (loading || draftLoading) {
     return (
@@ -685,6 +710,9 @@ export function CatalogProductScreen() {
             onCheckout={() => navigation.navigate('StorefrontCart')}
             onStartBoxWithIt={() => void buyWithBox()}
             hideBoxPitch={shopCheckout}
+            seasonClosed={seasonClosed}
+            seasonClosedRegistered={passoverInterest.marked}
+            onSeasonClosedCta={() => passoverInterest.toggle()}
             onSeeAll={aisle ? () => goCategory(aisle.slug) : undefined}
             onSeeAllAlso={() => goCategory('collection')}
             availabilityById={similarAvailability}
@@ -908,10 +936,16 @@ export function CatalogProductScreen() {
                   </TouchableOpacity>
                 ) : null}
               </View>
-              {!shopCheckout &&
-              !marketplaceBlocked &&
-              !boxBlocked &&
-              (!hasStartedBox || !inCart) ? (
+              {seasonClosed ? (
+                <Text style={styles.shipNote}>
+                  {passoverInterest.marked
+                    ? PRE_REGISTERED_NOTE
+                    : `${SHOP_SEASON_CLOSED_LABEL}. ${SHOP_SEASON_CLOSED_NOTE}`}
+                </Text>
+              ) : !shopCheckout &&
+                !marketplaceBlocked &&
+                !boxBlocked &&
+                (!hasStartedBox || !inCart) ? (
                 <Text style={styles.shipNote}>
                   Arrives in time for Hanukkah (est. {shipWindow})
                 </Text>

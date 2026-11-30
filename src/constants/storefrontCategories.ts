@@ -81,7 +81,7 @@ export const STOREFRONT_CATEGORIES: StorefrontCategoryDef[] = [
   {
     slug: 'collection',
     label: 'All',
-    title: 'The Collection',
+    title: 'The Hanukkah Collection',
     description: 'Everything in the Hanukkah store — menorahs, dreidels, food, books, and more.',
     match: () => true,
   },

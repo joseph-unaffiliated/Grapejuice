@@ -63,9 +63,9 @@ export function MobileFooter() {
   const category = (slug: string) => () => navigation.navigate('StorefrontCategory', { category: slug });
   const columns: { heading: string; links: Link[] }[] = [
     {
-      heading: 'Shop',
+      heading: shopMode ? 'Browse' : 'Shop',
       links: [
-        { label: 'Shop all', onPress: category('collection') },
+        { label: shopMode ? 'All Hanukkah' : 'Shop all', onPress: category('collection') },
         { label: 'Menorahs', onPress: category('menorahs') },
         { label: 'Candles', onPress: category('candles') },
         { label: 'Stuffies', onPress: category('stuffies') },
@@ -76,9 +76,9 @@ export function MobileFooter() {
       heading: 'Company',
       links: [
         { label: 'Our story', onPress: () => navigation.navigate('StorefrontOurStory') },
-        ...(shopMode
-          ? []
-          : [{ label: 'Send a gift', onPress: () => navigation.navigate('GiftLanding') }]),
+        ...(!shopMode
+          ? [{ label: 'Send a gift', onPress: () => navigation.navigate('GiftLanding') }]
+          : []),
         { label: 'Account', onPress: () => navigation.navigate('MainTabs', { screen: 'Account' }) },
         { label: 'Terms', onPress: () => navigation.navigate('StorefrontTerms') },
         { label: 'Privacy', onPress: () => navigation.navigate('StorefrontPrivacy') },

@@ -31,7 +31,15 @@ import { CheckoutOrderSummary } from '../main/checkout/CheckoutOrderSummary';
 import { CheckoutAddressFields } from '../main/checkout/CheckoutAddressFields';
 import { useAddressDeliverability } from '../main/checkout/useAddressDeliverability';
 import { useArrivesByWithWait } from '../../hooks/useArrivesByWithWait';
-import { useStorefrontHomeMode } from '../../hooks/useStorefrontHomeMode';
+import { shopCommerceOpen, useStorefrontHomeMode } from '../../hooks/useStorefrontHomeMode';
+import { useStorefrontInterest } from '../../hooks/useStorefrontInterest';
+import {
+  PASSOVER_NOTIFY_INTEREST,
+  PRE_REGISTER_PASSOVER_CTA_LABEL,
+  PRE_REGISTERED_CTA_LABEL,
+  SHOP_SEASON_CLOSED_LABEL,
+  SHOP_SEASON_CLOSED_NOTE,
+} from '../../constants/pilotHolidays';
 import { getHanukkahConfig, peekHanukkahConfig } from '../../services/firestore/config';
 import { StorefrontChrome } from '../../components/storefront/StorefrontChrome';
 import { useMarketplaceCheckout } from './useMarketplaceCheckout';
@@ -64,7 +72,10 @@ function MarketplaceCheckoutBody() {
   const [startsOn, setStartsOn] = useState<string | null>(
     () => peekHanukkahConfig()?.startsOn ?? null
   );
-  const shopMode = useStorefrontHomeMode(lockAt, startsOn) === 'shop';
+  const homeMode = useStorefrontHomeMode(lockAt, startsOn);
+  const shopMode = homeMode === 'shop';
+  const seasonClosed = shopMode && !shopCommerceOpen(homeMode);
+  const passoverInterest = useStorefrontInterest(PASSOVER_NOTIFY_INTEREST);
 
   const {
     lineItems,
@@ -224,6 +235,23 @@ function MarketplaceCheckoutBody() {
     return (
       <View style={styles.centered}>
         <BrandLoadingMark color={colors.brand} />
+      </View>
+    );
+  }
+
+  if (seasonClosed) {
+    return (
+      <View style={styles.centered}>
+        <Text style={styles.title}>{SHOP_SEASON_CLOSED_LABEL}</Text>
+        <Text style={styles.emptyText}>{SHOP_SEASON_CLOSED_NOTE}</Text>
+        <TouchableOpacity onPress={() => passoverInterest.toggle()} style={styles.backRow}>
+          <Text style={styles.backLink}>
+            {passoverInterest.marked ? PRE_REGISTERED_CTA_LABEL : PRE_REGISTER_PASSOVER_CTA_LABEL}
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => navigation.navigate('StorefrontHome')}>
+          <Text style={styles.backLink}>Browse the collection</Text>
+        </TouchableOpacity>
       </View>
     );
   }

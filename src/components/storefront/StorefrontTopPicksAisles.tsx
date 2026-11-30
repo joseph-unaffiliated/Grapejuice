@@ -1,16 +1,25 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { Platform, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { BrandLoadingMark } from '../brand/BrandLoadingMark';
 import { STOREFRONT_HOME_AISLE_CARDS } from '../../constants/landingAudiences';
 import { excludeBooks, itemsForStorefrontRail } from '../../constants/storefrontCategories';
 import { filterCatalogByTag } from '../../constants/catalogCuration';
-import { MOBILE_GUTTER, semanticColors, spacing, typeface, typography } from '../../constants/theme';
+import { PRE_REGISTERED_CTA_LABEL } from '../../constants/pilotHolidays';
+import {
+  borderRadius,
+  MOBILE_GUTTER,
+  semanticColors,
+  spacing,
+  typeface,
+  typography,
+} from '../../constants/theme';
 import { useLayoutBreakpoint } from '../../hooks/useLayoutBreakpoint';
 import { useCatalogAvailabilityMap } from '../../hooks/useCatalogAvailabilityMap';
 import { useWishlist } from '../../hooks/useWishlist';
 import { useStorefrontHomeMode } from '../../hooks/useStorefrontHomeMode';
 import { getHanukkahConfig, peekHanukkahConfig } from '../../services/firestore/config';
-import { buildShopRail } from '../../services/catalog/shopMerch';
+import { allShopBuyableItems, buildShopRail } from '../../services/catalog/shopMerch';
+import { shopCommerceOpen } from '../../hooks/useStorefrontHomeMode';
 import type { CatalogItem } from '../../types/pilot';
 import { StorefrontCategoryRail } from './StorefrontCategoryRail';
 import { StorefrontProductGrid } from './StorefrontProductGrid';
@@ -24,6 +33,13 @@ type Props = {
   flushTop?: boolean;
   /** `aisles` = category rail only, under a smaller "Browse all Products" header on every breakpoint. */
   variant?: 'home' | 'aisles';
+  /** Season-closed: omit the aisle rail (home places it later). */
+  hideAisles?: boolean;
+  /** Override the products section subtitle (pass `null` to hide). */
+  productsSubtitle?: string | null;
+  /** Season-closed: hero-style Passover CTA under the closed headline. */
+  onPassoverRegister?: () => void;
+  passoverRegistered?: boolean;
 };
 
 const EMPTY_ITEMS: CatalogItem[] = [];
@@ -35,6 +51,10 @@ export function StorefrontTopPicksAisles({
   onCategory,
   flushTop,
   variant = 'home',
+  hideAisles = false,
+  productsSubtitle,
+  onPassoverRegister,
+  passoverRegistered = false,
 }: Props) {
   const { isCompact: compact } = useLayoutBreakpoint();
   const { byId: availability } = useCatalogAvailabilityMap();
@@ -43,7 +63,9 @@ export function StorefrontTopPicksAisles({
   const [startsOn, setStartsOn] = useState<string | null>(
     () => peekHanukkahConfig()?.startsOn ?? null
   );
-  const shopMode = useStorefrontHomeMode(lockAt, startsOn) === 'shop';
+  const homeMode = useStorefrontHomeMode(lockAt, startsOn);
+  const shopMode = homeMode === 'shop';
+  const commerceOpen = shopCommerceOpen(homeMode);
   const railLimit = compact ? 24 : 6;
 
   useEffect(() => {
@@ -62,7 +84,11 @@ export function StorefrontTopPicksAisles({
 
   const loved = useMemo(() => {
     if (shopMode) {
-      // Post-lock: buyable first, sold-out at the end (same as other store rails).
+      // Season-closed browse: keep sold-out SKUs so the product section doesn’t
+      // vanish after availability loads (buildShopRail hides thin in-stock rails).
+      if (!commerceOpen) {
+        return allShopBuyableItems(items, availability, favoriteIds).slice(0, railLimit);
+      }
       return buildShopRail(items, availability, favoriteIds, true, railLimit);
     }
     const nonBooks = excludeBooks(items);
@@ -70,7 +96,7 @@ export function StorefrontTopPicksAisles({
     const fallback = tagged.length ? tagged : nonBooks;
     const rail = itemsForStorefrontRail(items, 'most-loved', fallback, railLimit * 2);
     return buildShopRail(rail, availability, favoriteIds, false, railLimit);
-  }, [items, railLimit, availability, favoriteIds, shopMode]);
+  }, [items, railLimit, availability, favoriteIds, shopMode, commerceOpen]);
 
   if (variant === 'aisles') {
     return (
@@ -94,16 +120,50 @@ export function StorefrontTopPicksAisles({
     <View style={styles.root}>
       {loved.length || loading ? (
         <>
-          <SectionHeader
-            title={shopMode ? 'Available now' : 'Top Picks'}
-            subtitle={
-              shopMode
-                ? 'In-stock pieces shipping after the boxes go out'
-                : 'The most favorited products from our collection'
-            }
-            onPress={() => onCategory('collection')}
-            flushTop={flushTop}
-          />
+          {shopMode ? (
+            <View
+              style={[
+                styles.closedHead,
+                flushTop ? styles.sectionHeadFlushTop : null,
+              ]}
+            >
+              <Text style={[styles.closedHeadline, compact && styles.closedHeadlineCompact]}>
+                Shop is closed for the season
+              </Text>
+              <View style={[styles.closedBodyBlock, compact && styles.closedBodyBlockCompact]}>
+                <Text style={[styles.closedBody, compact && styles.closedBodyCompact]}>
+                  The store will reopen in the early spring with our Passover collection.
+                </Text>
+              </View>
+              {onPassoverRegister ? (
+                <View style={[styles.closedCtas, compact && styles.closedCtasCompact]}>
+                  <TouchableOpacity
+                    style={[styles.heroCta, compact && styles.heroCtaCompact]}
+                    onPress={onPassoverRegister}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      passoverRegistered ? PRE_REGISTERED_CTA_LABEL : 'Pre-register now'
+                    }
+                  >
+                    <Text style={styles.heroCtaText}>
+                      {passoverRegistered ? PRE_REGISTERED_CTA_LABEL : 'Pre-register now'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              ) : null}
+            </View>
+          ) : (
+            <SectionHeader
+              title="Top Picks"
+              subtitle={
+                productsSubtitle !== undefined
+                  ? productsSubtitle ?? undefined
+                  : 'The most favorited products from our collection'
+              }
+              onPress={() => onCategory('collection')}
+              flushTop={flushTop}
+            />
+          )}
           <View style={styles.topPicksBody}>
             {loading ? (
               <View style={styles.loader}>
@@ -115,7 +175,7 @@ export function StorefrontTopPicksAisles({
                 limit={gridLimit}
                 layout={gridLayout}
                 flushBottom
-                browseMoreLabel={shopMode ? 'in stock' : 'top picks'}
+                browseMoreLabel={shopMode ? 'the collection' : 'top picks'}
                 onBrowseMore={() => onCategory('collection')}
               />
             )}
@@ -123,20 +183,24 @@ export function StorefrontTopPicksAisles({
         </>
       ) : null}
 
-      {!compact ? (
-        <SectionHeader
-          title="Browse by Aisle"
-          subtitle="Explore the whole Hanukkah collection"
-          compactTop
-        />
-      ) : null}
-      <View style={compact ? styles.aisleRailCompact : null}>
-        <StorefrontCategoryRail
-          heading={null}
-          cards={STOREFRONT_HOME_AISLE_CARDS}
-          onCategoryPress={onCategory}
-        />
-      </View>
+      {hideAisles ? null : (
+        <>
+          {!compact ? (
+            <SectionHeader
+              title="Browse by Aisle"
+              subtitle="Explore the whole Hanukkah collection"
+              compactTop
+            />
+          ) : null}
+          <View style={compact ? styles.aisleRailCompact : null}>
+            <StorefrontCategoryRail
+              heading={null}
+              cards={STOREFRONT_HOME_AISLE_CARDS}
+              onCategoryPress={onCategory}
+            />
+          </View>
+        </>
+      )}
     </View>
   );
 }
@@ -258,6 +322,84 @@ const styles = StyleSheet.create({
     ...typeface('regular'),
     fontSize: typography.md,
     color: semanticColors.textSecondary,
+    textAlign: 'center',
+  },
+  /** Season-closed head — Ask Rav headline scale; hero body / CTA geometry. */
+  closedHead: {
+    width: '100%',
+    maxWidth: 1024,
+    alignSelf: 'center',
+    paddingHorizontal: MOBILE_GUTTER,
+    paddingTop: spacing.xxl,
+    paddingBottom: 32,
+    alignItems: 'center',
+  },
+  closedHeadline: {
+    ...typeface('medium'),
+    fontSize: 28,
+    lineHeight: 28 * 1.15,
+    letterSpacing: -0.6,
+    color: semanticColors.logoDark,
+    textAlign: 'center',
+    marginBottom: 16,
+  },
+  closedHeadlineCompact: {
+    marginBottom: 12,
+  },
+  closedBodyBlock: {
+    alignItems: 'center',
+    maxWidth: 480,
+    marginBottom: spacing.lg,
+    gap: 2,
+  },
+  closedBodyBlockCompact: {
+    marginBottom: spacing.md,
+    paddingHorizontal: spacing.xs,
+  },
+  closedBody: {
+    ...typeface('regular'),
+    fontSize: 16,
+    lineHeight: 24,
+    color: semanticColors.textSecondary,
+    textAlign: 'center',
+    ...(Platform.OS === 'web' ? ({ textWrap: 'balance' } as object) : null),
+  },
+  closedBodyCompact: {
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  closedCtas: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: spacing.sm,
+    marginBottom: spacing.sm,
+    width: '100%',
+  },
+  closedCtasCompact: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    maxWidth: 280,
+    alignSelf: 'center',
+  },
+  heroCta: {
+    minHeight: 40,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 10,
+    borderRadius: borderRadius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: semanticColors.logoDark,
+  },
+  heroCtaCompact: {
+    width: '100%',
+  },
+  heroCtaText: {
+    ...typeface('medium'),
+    fontSize: 12,
+    color: semanticColors.textInverse,
     textAlign: 'center',
   },
 });

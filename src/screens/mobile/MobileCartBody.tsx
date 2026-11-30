@@ -7,6 +7,13 @@ import { MobileButton } from '../../components/mobile/MobileButton';
 import { formatCatalogDollars } from '../../services/box/buildDefaultBox';
 import type { BoxLineItem, CatalogItem } from '../../types/pilot';
 import { m, mFont, mGutter, mType } from '../../components/mobile/mobileTheme';
+import {
+  PRE_REGISTER_PASSOVER_CTA_LABEL,
+  PRE_REGISTERED_CTA_LABEL,
+  PRE_REGISTERED_NOTE,
+  SHOP_SEASON_CLOSED_LABEL,
+  SHOP_SEASON_CLOSED_NOTE,
+} from '../../constants/pilotHolidays';
 
 type Props = {
   lines: BoxLineItem[];
@@ -22,11 +29,38 @@ type Props = {
   hasBox: boolean;
   /** Post-lock shop — no “build a box” pitch. */
   shopMode?: boolean;
+  /** Browse-only season close — no checkout. */
+  seasonClosed?: boolean;
+  seasonClosedRegistered?: boolean;
+  onSeasonClosedCta?: () => void;
 };
 
 /** The phone cart under the site header: rows with steppers, totals, the box pitch, a white Checkout bar. */
 export function MobileCartBody(p: Props) {
   const pitchItems = p.lines.map((li) => p.catalogById.get(li.itemId)).filter((x): x is CatalogItem => !!x).slice(0, 3);
+  if (p.seasonClosed) {
+    return (
+      <View>
+        <View style={styles.empty}>
+          <Text style={mType.h2}>{SHOP_SEASON_CLOSED_LABEL}</Text>
+          <Text style={[mType.body, { marginTop: 6, textAlign: 'center' }]}>
+            {p.seasonClosedRegistered ? PRE_REGISTERED_NOTE : SHOP_SEASON_CLOSED_NOTE}
+          </Text>
+          <MobileButton
+            label={p.seasonClosedRegistered ? PRE_REGISTERED_CTA_LABEL : PRE_REGISTER_PASSOVER_CTA_LABEL}
+            onPress={p.onSeasonClosedCta ?? (() => {})}
+            style={{ marginTop: 18 }}
+          />
+          <MobileButton
+            label="Browse the collection"
+            onPress={p.onShop}
+            variant="secondary"
+            style={{ marginTop: 10 }}
+          />
+        </View>
+      </View>
+    );
+  }
   if (p.lines.length === 0) {
     return (
       <View>

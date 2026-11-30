@@ -9,7 +9,7 @@ import {
   usePreviewedHasStartedBox,
 } from '../../hooks/useUserStatePreview';
 import { usePaymentGate } from '../../hooks/usePaymentGate';
-import { useStorefrontHomeMode } from '../../hooks/useStorefrontHomeMode';
+import { shopCommerceOpen, useStorefrontHomeMode } from '../../hooks/useStorefrontHomeMode';
 import { getHanukkahConfig, peekHanukkahConfig } from '../../services/firestore/config';
 import {
   marketplaceCartCount,
@@ -42,8 +42,11 @@ export function StorefrontCartBoxButton() {
   const cartItems = useMarketplaceCartStore((s) => s.items);
   /** Shop mode never routes to My Box — cart for shopping, Orders for locked box holders. */
   const frozenToOrders = resolveShopHasBoxOrder(mode, openOrder);
+  const commerceOpen = shopCommerceOpen(mode);
   const showBox = hasBox && mode !== 'shop';
-  const cartCount = showBox || frozenToOrders ? 0 : marketplaceCartCount(cartItems);
+  /** Browse-only season: hide cart chrome; keep Orders for box holders. */
+  const hideCart = !commerceOpen && !frozenToOrders && !showBox;
+  const cartCount = showBox || frozenToOrders || !commerceOpen ? 0 : marketplaceCartCount(cartItems);
   const badgeLabel = cartCount > 99 ? '99+' : String(cartCount);
 
   useEffect(() => {
@@ -57,6 +60,8 @@ export function StorefrontCartBoxButton() {
       cancelled = true;
     };
   }, []);
+
+  if (hideCart) return null;
 
   return (
     <TouchableOpacity

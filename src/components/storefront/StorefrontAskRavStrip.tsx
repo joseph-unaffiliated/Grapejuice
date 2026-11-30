@@ -230,6 +230,7 @@ const styles = StyleSheet.create({
     fontSize: 28,
     // RN lineHeight is px only — 115% of fontSize (unitless % is not supported).
     lineHeight: 28 * 1.15,
+    letterSpacing: -0.6,
     color: semanticColors.logoDark,
     textAlign: 'center',
   },

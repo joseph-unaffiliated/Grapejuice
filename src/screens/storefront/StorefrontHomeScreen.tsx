@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Platform,
   View,
   Text,
   StyleSheet,
@@ -50,13 +51,18 @@ import {
 import { useStorefrontInterest } from '../../hooks/useStorefrontInterest';
 import {
   PASSOVER_NOTIFY_INTEREST,
+  PRE_REGISTER_PASSOVER_CTA_LABEL,
   PRE_REGISTERED_CTA_LABEL,
+  PRE_REGISTERED_NOTE,
 } from '../../constants/pilotHolidays';
 import { useAuthFlowStore } from '../../stores/authFlowStore';
 import { useGiftIntentStore } from '../../stores/giftIntentStore';
 import { getHanukkahConfig, peekHanukkahConfig } from '../../services/firestore/config';
 import { getHanukkahStatus } from '../../services/hanukkah/dates';
-import { storefrontBuildBoxStripCopy } from '../../constants/storefrontBuildBoxStripCopy';
+import {
+  storefrontBuildBoxStripCopy,
+  storefrontPassoverStripCopy,
+} from '../../constants/storefrontBuildBoxStripCopy';
 import { useLayoutBreakpoint } from '../../hooks/useLayoutBreakpoint';
 import { useMobileLayout } from '../../hooks/useMobileLayout';
 import { MobileBoundary } from '../../components/mobile/MobileBoundary';
@@ -77,7 +83,9 @@ import { openOrderTracking } from '../../components/orders/OrderHistoryList';
 import { familyOrderOpen } from '../../constants/familyOrder';
 import { buildShopRail } from '../../services/catalog/shopMerch';
 import type { MainStackParamList } from '../../navigation/types';
-import { MOBILE_GUTTER,
+import {
+  borderRadius,
+  MOBILE_GUTTER,
   semanticColors,
   spacing,
   typeface,
@@ -241,6 +249,8 @@ export function StorefrontHomeScreen() {
         else goOurStory();
         return;
       case 'shop':
+        passoverInterest.toggle();
+        return;
       case 'customize':
         goCategory('collection');
         return;
@@ -268,7 +278,8 @@ export function StorefrontHomeScreen() {
         goMyBox();
         return;
       case 'shop':
-        goShopOrderCta();
+        if (shopHasBoxOrder) goShopOrderCta();
+        else passoverInterest.toggle();
         return;
       case 'passover':
         passoverInterest.toggle();
@@ -298,6 +309,8 @@ export function StorefrontHomeScreen() {
         return;
       case 'shop':
       case 'locked':
+        goCategory('collection');
+        return;
       case 'passover':
         passoverInterest.toggle();
         return;
@@ -313,7 +326,14 @@ export function StorefrontHomeScreen() {
     }
   };
 
-  const strip = storefrontBuildBoxStripCopy(mode, passoverInterest.marked);
+  const passoverStrip =
+    mode === 'shop' || mode === 'locked' || mode === 'passover'
+      ? storefrontPassoverStripCopy(passoverInterest.marked)
+      : null;
+  /** Pre-shop modes keep a single lifestyle strip; shop uses Passover strip only. */
+  const strip = passoverStrip
+    ? null
+    : storefrontBuildBoxStripCopy(mode, passoverInterest.marked);
 
   /**
    * Bottom paper card: build before a box exists, confirm once started without payment.
@@ -449,6 +469,7 @@ export function StorefrontHomeScreen() {
             goMyBox={shopHasBoxOrder ? goOrders : goMyBox}
             goGift={goGiftGive}
             startsOn={startsOn}
+            lockAt={lockAt}
             shopMode={mode === 'shop'}
             shopHasBoxOrder={shopHasBoxOrder}
             shopOrderCtaLabel={shopOrderCtaLabel}
@@ -462,11 +483,15 @@ export function StorefrontHomeScreen() {
     );
   }
 
+  const seasonClosedHome = mode === 'shop' || mode === 'locked';
+
   return (
     <StorefrontChrome
       onShopLook={scrollToLook}
       scrollRef={scrollRef}
       floatingFooter={guestFavoritesPrompt}
+      /** Season-closed: hide the category chip bar (would only show “All”). */
+      servicesSlot={seasonClosedHome ? null : undefined}
     >
       <StorefrontHero
         mode={mode}
@@ -496,194 +521,288 @@ export function StorefrontHomeScreen() {
         ) : null}
       </Crossfade>
 
-        {/* Products first */}
-        <View
-          onLayout={(e) => {
-            lookY.current = e.nativeEvent.layout.y;
-          }}
-        >
-          <StorefrontTopPicksAisles
-            items={items}
-            loading={loading}
-            onCategory={(category) => goCategory(category)}
-          />
-        </View>
+      {seasonClosedHome ? (
+        <>
+          <View
+            onLayout={(e) => {
+              lookY.current = e.nativeEvent.layout.y;
+            }}
+          >
+            <StorefrontTopPicksAisles
+              items={items}
+              loading={loading}
+              onCategory={(category) => goCategory(category)}
+              hideAisles
+              onPassoverRegister={() => passoverInterest.toggle()}
+              passoverRegistered={passoverInterest.marked}
+            />
+          </View>
 
-        <LazyMount minHeight={320}>
-          <StorefrontOurStoryStrip
-            onLearnMore={goOurStory}
-            onGiveGift={mode === 'shop' ? undefined : goGiftGive}
-          />
-        </LazyMount>
-
-        <LazyMount minHeight={420}>
-          <StorefrontBuildBoxStrip
-            onPress={onStripPress}
-            headline={strip?.headline}
-            body={strip?.body}
-            ctaLabel={strip?.ctaLabel}
-            backgroundSource={strip?.backgroundSource}
-          />
-        </LazyMount>
-
-        <LazyMount minHeight={280}>
-          <StorefrontAskRavStrip onSubmit={(message) => askRav(message)} />
-        </LazyMount>
-
-        {menorahsCollection.length || menorahsKids.length || candles.length ? (
-          <LazyMount minHeight={900}>
-            {menorahsCollection.length || menorahsKids.length ? (
-              <StorefrontMenorahsLifestyleCard
-                onShopAll={() => goCategory('menorahs')}
-                onProduct={(productId) =>
-                  navigation.navigate('CatalogProduct', { slug: productId })
-                }
-              />
-            ) : null}
-            {menorahsCollection.length ? (
-              <>
-                <SubSectionHeader
-                  title="Instant heirlooms"
-                  onPress={() => goCategory('menorahs', { style: 'collection' })}
-                />
-                <StorefrontProductGrid
-                  items={menorahsCollection}
-                  limit={collectionGridLimit}
-                  layout={gridLayout}
+          {passoverStrip ? (
+            <LazyMount minHeight={420}>
+              <View style={styles.seasonSection}>
+                <StorefrontBuildBoxStrip
+                  onPress={() => passoverInterest.toggle()}
+                  headline={passoverStrip.headline}
+                  body={passoverStrip.body}
+                  ctaLabel={passoverStrip.ctaLabel}
+                  ctaNote={passoverStrip.ctaNote}
+                  backgroundSource={passoverStrip.backgroundSource}
                   flushBottom
-                  browseMoreLabel="menorahs"
-                  onBrowseMore={() => goCategory('menorahs', { style: 'collection' })}
                 />
-              </>
-            ) : null}
-            {menorahsKids.length ? (
-              <>
-                <SubSectionHeader
-                  title="Something for everyone"
-                  compactTop
-                  onPress={() => goCategory('menorahs', { style: 'kids' })}
-                />
-                <StorefrontProductGrid
-                  items={menorahsKids}
-                  limit={gridLimit}
-                  layout={gridLayout}
-                  flushBottom
-                  browseMoreLabel="kids menorahs"
-                  onBrowseMore={() => goCategory('menorahs', { style: 'kids' })}
-                />
-              </>
-            ) : null}
-            {candles.length ? (
-              <>
-                <SubSectionHeader
-                  title="Don't forget the candles"
-                  compactTop
-                  onPress={() => goCategory('candles')}
-                />
-                <StorefrontProductGrid
-                  items={candles}
-                  limit={gridLimit}
-                  layout={gridLayout}
-                  browseMoreLabel="candles"
-                  onBrowseMore={() => goCategory('candles')}
-                />
-              </>
-            ) : null}
-          </LazyMount>
-        ) : null}
+              </View>
+            </LazyMount>
+          ) : null}
 
-        {dreidelsCollection.length ||
-        dreidelsKids.length ||
-        dreidelsSnuggle.length ||
-        books.length ||
-        boxCta ? (
-          <LazyMount minHeight={900}>
-            {dreidelsCollection.length || dreidelsKids.length ? (
-              <StorefrontMenorahsLifestyleCard
-                label={'Let the\nfun begin'}
-                image={DREIDELS_LIFESTYLE_IMG}
-                aspectRatio={DREIDELS_LIFESTYLE_ASPECT}
-                hotspots={DREIDELS_LIFESTYLE_HOTSPOTS}
-                onShopAll={() => goCategory('dreidels')}
-                onProduct={(productId) =>
-                  navigation.navigate('CatalogProduct', { slug: productId })
-                }
+          <LazyMount minHeight={320}>
+            <View style={styles.seasonSection}>
+              <StorefrontOurStoryStrip onLearnMore={goOurStory} onGiveGift={undefined} />
+            </View>
+          </LazyMount>
+
+          <LazyMount minHeight={280}>
+            <View style={styles.seasonSection}>
+              <StorefrontTopPicksAisles
+                variant="aisles"
+                onCategory={(category) => goCategory(category)}
+                flushTop
               />
-            ) : null}
-            {dreidelsCollection.length ? (
-              <>
-                <SubSectionHeader
-                  title="Spin spin spin"
-                  onPress={() => goCategory('dreidels', { style: 'collection' })}
-                />
-                <StorefrontProductGrid
-                  items={dreidelsCollection}
-                  limit={collectionGridLimit}
-                  layout={gridLayout}
-                  flushBottom={Boolean(
-                    dreidelsKids.length || dreidelsSnuggle.length || books.length
-                  )}
-                  browseMoreLabel="dreidels"
-                  onBrowseMore={() => goCategory('dreidels', { style: 'collection' })}
-                />
-              </>
-            ) : null}
-            {dreidelsKids.length ? (
-              <>
-                <SubSectionHeader
-                  title="Make it yourself"
-                  compactTop
-                  onPress={() => goCategory('dreidels', { style: 'kids' })}
-                />
-                <StorefrontProductGrid
-                  items={dreidelsKids}
-                  limit={gridLimit}
-                  layout={gridLayout}
-                  flushBottom={Boolean(dreidelsSnuggle.length || books.length)}
-                  browseMoreLabel="kids dreidels"
-                  onBrowseMore={() => goCategory('dreidels', { style: 'kids' })}
-                />
-              </>
-            ) : null}
-            {dreidelsSnuggle.length ? (
-              <>
-                <SubSectionHeader
-                  title="Time to snuggle"
-                  compactTop
-                  onPress={() => goCategory('stuffies')}
-                />
-                <StorefrontProductGrid
-                  items={dreidelsSnuggle}
-                  limit={gridLimit}
-                  layout={gridLayout}
-                  flushBottom={Boolean(books.length)}
-                  browseMoreLabel="stuffies"
-                  onBrowseMore={() => goCategory('stuffies')}
-                />
-              </>
-            ) : null}
-            {books.length ? (
-              <>
-                <SubSectionHeader
-                  title="Tell me a story"
-                  compactTop
-                  onPress={() => goCategory('books')}
-                />
-                <StorefrontProductGrid
-                  items={books}
-                  limit={gridLimit}
-                  layout={gridLayout}
-                  browseMoreLabel="books"
-                  onBrowseMore={() => goCategory('books')}
-                />
-              </>
-            ) : null}
-
-            {boxCta ? (
-              <StorefrontBoxCtaStrip variant={boxCta.variant} onPress={boxCta.onPress} lockAt={lockAt} />
-            ) : null}
+            </View>
           </LazyMount>
-        ) : null}
+
+          <LazyMount minHeight={280}>
+            <View style={styles.seasonSection}>
+              <StorefrontAskRavStrip onSubmit={(message) => askRav(message)} />
+            </View>
+          </LazyMount>
+
+          <View style={[styles.seasonSection, styles.seasonPassoverCta]}>
+            <Text style={[styles.seasonPassoverHeadline, compact && styles.seasonPassoverHeadlineCompact]}>
+              Passover 2027
+            </Text>
+            <View style={[styles.seasonPassoverBodyBlock, compact && styles.seasonPassoverBodyBlockCompact]}>
+              <Text style={[styles.seasonPassoverBody, compact && styles.seasonPassoverBodyCompact]}>
+                Pre-register for early access and discounts when the next family box releases.
+              </Text>
+            </View>
+            <View style={[styles.seasonPassoverCtas, compact && styles.seasonPassoverCtasCompact]}>
+              <TouchableOpacity
+                style={[
+                  styles.seasonPassoverBtn,
+                  compact && styles.seasonPassoverBtnCompact,
+                  passoverInterest.marked && styles.seasonPassoverBtnTall,
+                ]}
+                onPress={() => passoverInterest.toggle()}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  passoverInterest.marked
+                    ? `${PRE_REGISTERED_CTA_LABEL}. ${PRE_REGISTERED_NOTE}`
+                    : PRE_REGISTER_PASSOVER_CTA_LABEL
+                }
+              >
+                <Text style={styles.seasonPassoverBtnText}>
+                  {passoverInterest.marked ? PRE_REGISTERED_CTA_LABEL : PRE_REGISTER_PASSOVER_CTA_LABEL}
+                </Text>
+                {passoverInterest.marked ? (
+                  <Text style={styles.seasonPassoverBtnNote}>{PRE_REGISTERED_NOTE}</Text>
+                ) : null}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </>
+      ) : (
+        <>
+          <View
+            onLayout={(e) => {
+              lookY.current = e.nativeEvent.layout.y;
+            }}
+          >
+            <StorefrontTopPicksAisles
+              items={items}
+              loading={loading}
+              onCategory={(category) => goCategory(category)}
+            />
+          </View>
+
+          <LazyMount minHeight={320}>
+            <StorefrontOurStoryStrip
+              onLearnMore={goOurStory}
+              onGiveGift={goGiftGive}
+            />
+          </LazyMount>
+
+          {strip ? (
+            <LazyMount minHeight={420}>
+              <StorefrontBuildBoxStrip
+                onPress={onStripPress}
+                headline={strip.headline}
+                body={strip.body}
+                ctaLabel={strip.ctaLabel}
+                backgroundSource={strip.backgroundSource}
+              />
+            </LazyMount>
+          ) : null}
+
+          <LazyMount minHeight={280}>
+            <StorefrontAskRavStrip onSubmit={(message) => askRav(message)} />
+          </LazyMount>
+
+          {menorahsCollection.length || menorahsKids.length || candles.length ? (
+            <LazyMount minHeight={900}>
+              {menorahsCollection.length || menorahsKids.length ? (
+                <StorefrontMenorahsLifestyleCard
+                  onShopAll={() => goCategory('menorahs')}
+                  onProduct={(productId) =>
+                    navigation.navigate('CatalogProduct', { slug: productId })
+                  }
+                />
+              ) : null}
+              {menorahsCollection.length ? (
+                <>
+                  <SubSectionHeader
+                    title="Instant heirlooms"
+                    onPress={() => goCategory('menorahs', { style: 'collection' })}
+                  />
+                  <StorefrontProductGrid
+                    items={menorahsCollection}
+                    limit={collectionGridLimit}
+                    layout={gridLayout}
+                    flushBottom
+                    browseMoreLabel="menorahs"
+                    onBrowseMore={() => goCategory('menorahs', { style: 'collection' })}
+                  />
+                </>
+              ) : null}
+              {menorahsKids.length ? (
+                <>
+                  <SubSectionHeader
+                    title="Something for everyone"
+                    compactTop
+                    onPress={() => goCategory('menorahs', { style: 'kids' })}
+                  />
+                  <StorefrontProductGrid
+                    items={menorahsKids}
+                    limit={gridLimit}
+                    layout={gridLayout}
+                    flushBottom
+                    browseMoreLabel="kids menorahs"
+                    onBrowseMore={() => goCategory('menorahs', { style: 'kids' })}
+                  />
+                </>
+              ) : null}
+              {candles.length ? (
+                <>
+                  <SubSectionHeader
+                    title="Don't forget the candles"
+                    compactTop
+                    onPress={() => goCategory('candles')}
+                  />
+                  <StorefrontProductGrid
+                    items={candles}
+                    limit={gridLimit}
+                    layout={gridLayout}
+                    browseMoreLabel="candles"
+                    onBrowseMore={() => goCategory('candles')}
+                  />
+                </>
+              ) : null}
+            </LazyMount>
+          ) : null}
+
+          {dreidelsCollection.length ||
+          dreidelsKids.length ||
+          dreidelsSnuggle.length ||
+          books.length ||
+          boxCta ? (
+            <LazyMount minHeight={900}>
+              {dreidelsCollection.length || dreidelsKids.length ? (
+                <StorefrontMenorahsLifestyleCard
+                  label={'Let the\nfun begin'}
+                  image={DREIDELS_LIFESTYLE_IMG}
+                  aspectRatio={DREIDELS_LIFESTYLE_ASPECT}
+                  hotspots={DREIDELS_LIFESTYLE_HOTSPOTS}
+                  onShopAll={() => goCategory('dreidels')}
+                  onProduct={(productId) =>
+                    navigation.navigate('CatalogProduct', { slug: productId })
+                  }
+                />
+              ) : null}
+              {dreidelsCollection.length ? (
+                <>
+                  <SubSectionHeader
+                    title="Spin spin spin"
+                    onPress={() => goCategory('dreidels', { style: 'collection' })}
+                  />
+                  <StorefrontProductGrid
+                    items={dreidelsCollection}
+                    limit={collectionGridLimit}
+                    layout={gridLayout}
+                    flushBottom={Boolean(
+                      dreidelsKids.length || dreidelsSnuggle.length || books.length
+                    )}
+                    browseMoreLabel="dreidels"
+                    onBrowseMore={() => goCategory('dreidels', { style: 'collection' })}
+                  />
+                </>
+              ) : null}
+              {dreidelsKids.length ? (
+                <>
+                  <SubSectionHeader
+                    title="Make it yourself"
+                    compactTop
+                    onPress={() => goCategory('dreidels', { style: 'kids' })}
+                  />
+                  <StorefrontProductGrid
+                    items={dreidelsKids}
+                    limit={gridLimit}
+                    layout={gridLayout}
+                    flushBottom={Boolean(dreidelsSnuggle.length || books.length)}
+                    browseMoreLabel="kids dreidels"
+                    onBrowseMore={() => goCategory('dreidels', { style: 'kids' })}
+                  />
+                </>
+              ) : null}
+              {dreidelsSnuggle.length ? (
+                <>
+                  <SubSectionHeader
+                    title="Time to snuggle"
+                    compactTop
+                    onPress={() => goCategory('stuffies')}
+                  />
+                  <StorefrontProductGrid
+                    items={dreidelsSnuggle}
+                    limit={gridLimit}
+                    layout={gridLayout}
+                    flushBottom={Boolean(books.length)}
+                    browseMoreLabel="stuffies"
+                    onBrowseMore={() => goCategory('stuffies')}
+                  />
+                </>
+              ) : null}
+              {books.length ? (
+                <>
+                  <SubSectionHeader
+                    title="Tell me a story"
+                    compactTop
+                    onPress={() => goCategory('books')}
+                  />
+                  <StorefrontProductGrid
+                    items={books}
+                    limit={gridLimit}
+                    layout={gridLayout}
+                    browseMoreLabel="books"
+                    onBrowseMore={() => goCategory('books')}
+                  />
+                </>
+              ) : null}
+
+              {boxCta ? (
+                <StorefrontBoxCtaStrip variant={boxCta.variant} onPress={boxCta.onPress} lockAt={lockAt} />
+              ) : null}
+            </LazyMount>
+          ) : null}
+        </>
+      )}
     </StorefrontChrome>
   );
 }
@@ -728,6 +847,96 @@ function SubSectionHeader({
 }
 
 const styles = StyleSheet.create({
+  /** Shared vertical rhythm for season-closed home sections. */
+  seasonSection: {
+    marginTop: spacing.xxl,
+  },
+  seasonPassoverCta: {
+    alignItems: 'center',
+    paddingHorizontal: MOBILE_GUTTER,
+    paddingBottom: spacing.xxxl,
+  },
+  /** Match Ask Rav strip headline (28 / medium); hero body / CTA geometry. */
+  seasonPassoverHeadline: {
+    ...typeface('medium'),
+    fontSize: 28,
+    lineHeight: 28 * 1.15,
+    letterSpacing: -0.6,
+    color: semanticColors.logoDark,
+    textAlign: 'center',
+    marginBottom: 16,
+  },
+  seasonPassoverHeadlineCompact: {
+    marginBottom: 12,
+  },
+  seasonPassoverBodyBlock: {
+    alignItems: 'center',
+    maxWidth: 480,
+    marginBottom: spacing.lg,
+    gap: 2,
+  },
+  seasonPassoverBodyBlockCompact: {
+    marginBottom: spacing.md,
+    paddingHorizontal: spacing.xs,
+  },
+  seasonPassoverBody: {
+    ...typeface('regular'),
+    fontSize: 16,
+    lineHeight: 24,
+    color: semanticColors.textSecondary,
+    textAlign: 'center',
+    ...(Platform.OS === 'web' ? ({ textWrap: 'balance' } as object) : null),
+  },
+  seasonPassoverBodyCompact: {
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  seasonPassoverCtas: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: spacing.sm,
+    marginBottom: spacing.sm,
+    width: '100%',
+  },
+  seasonPassoverCtasCompact: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    maxWidth: 280,
+    alignSelf: 'center',
+  },
+  seasonPassoverBtn: {
+    minHeight: 40,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 10,
+    borderRadius: borderRadius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: INK,
+    gap: 4,
+  },
+  seasonPassoverBtnTall: {
+    paddingVertical: 12,
+    maxWidth: 420,
+  },
+  seasonPassoverBtnCompact: {
+    width: '100%',
+  },
+  seasonPassoverBtnText: {
+    ...typeface('medium'),
+    fontSize: 12,
+    color: semanticColors.textInverse,
+    textAlign: 'center',
+  },
+  seasonPassoverBtnNote: {
+    ...typeface('regular'),
+    fontSize: 11,
+    lineHeight: 15,
+    color: 'rgba(255, 255, 255, 0.72)',
+    textAlign: 'center',
+  },
   journeyBanner: {
     width: '100%',
     backgroundColor: INK,

@@ -13,9 +13,14 @@ export const PASSOVER_PAGE_PUBLISHED = false;
 
 export const PRE_REGISTER_PASSOVER_CTA_LABEL = 'Pre-register for Passover';
 
-export const PRE_REGISTERED_CTA_LABEL = "You're pre-registered!";
+export const PRE_REGISTERED_CTA_LABEL = "You're pre-registered for Passover";
 export const PRE_REGISTERED_NOTE =
-  'Keep an eye on your inbox for early access and discounts when the time comes.';
+  'Keep an eye out for emails with information about key dates, when box customization opens, locks, and ships.';
+
+/** Post-lock browse-only shop — not inventory sold-out. */
+export const SHOP_SEASON_CLOSED_LABEL = 'Closed for the season';
+export const SHOP_SEASON_CLOSED_NOTE =
+  'The Hanukkah shop is closed for 2026. Browse the collection anytime — nothing new ships until Passover.';
 
 export const PILOT_HOLIDAYS: HolidayCard[] = [
   {

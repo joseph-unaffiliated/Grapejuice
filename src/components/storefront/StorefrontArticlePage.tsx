@@ -251,6 +251,8 @@ type Props = {
   buildBoxBody?: string;
   /** Override Build Box strip CTA label. */
   buildBoxCtaLabel?: string;
+  /** Smaller line under the Build Box strip CTA. */
+  buildBoxCtaNote?: string;
   /** Override Build Box strip press (defaults to start box). */
   buildBoxOnPress?: () => void;
   /** Optional still background for the strip (e.g. Passover art post-lock). */
@@ -1564,6 +1566,7 @@ export function StorefrontArticlePage({
   buildBoxHeadline,
   buildBoxBody,
   buildBoxCtaLabel,
+  buildBoxCtaNote,
   buildBoxOnPress,
   buildBoxBackgroundSource,
   beforeFooterStrips,
@@ -1592,6 +1595,7 @@ export function StorefrontArticlePage({
   const resolvedStripHeadline = buildBoxHeadline ?? seasonClosedStrip?.headline;
   const resolvedStripBody = buildBoxBody ?? seasonClosedStrip?.body;
   const resolvedStripCta = buildBoxCtaLabel ?? seasonClosedStrip?.ctaLabel;
+  const resolvedStripCtaNote = buildBoxCtaNote ?? seasonClosedStrip?.ctaNote;
   const resolvedStripBg = buildBoxBackgroundSource ?? seasonClosedStrip?.backgroundSource;
   const resolvedStripOnPress =
     buildBoxOnPress ?? (seasonClosedStrip ? passoverInterest.toggle : startBox);
@@ -1727,6 +1731,7 @@ export function StorefrontArticlePage({
                 headline={resolvedStripHeadline}
                 body={resolvedStripBody}
                 ctaLabel={resolvedStripCta}
+                ctaNote={resolvedStripCtaNote}
                 backgroundSource={resolvedStripBg}
                 variant="content"
               />

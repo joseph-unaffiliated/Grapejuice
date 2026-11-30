@@ -235,6 +235,8 @@ type Props = {
   onSwapPress?: () => void;
   /** Cart add when `cartRelation === 'add'`. */
   onAddToCart?: () => void;
+  /** Post-lock browse-only: no cart chips — season closed, not inventory sold-out. */
+  seasonClosed?: boolean;
   /** Horizontal rails: omit bottom margin (grid uses it for row gap). */
   flushBottom?: boolean;
   /**
@@ -268,6 +270,7 @@ export function StorefrontProductTile({
   onBoxQtyChange,
   onSwapPress,
   onAddToCart,
+  seasonClosed = false,
   flushBottom = false,
   maxWidth,
   deferImage = false,
@@ -290,11 +293,11 @@ export function StorefrontProductTile({
         ? formatCatalogDollars(memberCents)
         : formatCatalogDollars(item.dollarCostCents);
   const memberPrice = memberCents > 0 ? formatCatalogDollars(memberCents) : defaultPrice;
-  const showWelcomeBadge = !shopCart && isWelcomeMenorah(item);
-  const isBoxOnly = !shopCart && availability?.status === 'box_only';
+  const showWelcomeBadge = !shopCart && !seasonClosed && isWelcomeMenorah(item);
+  const isBoxOnly = !shopCart && !seasonClosed && availability?.status === 'box_only';
   const isSoldOut = availability?.status === 'sold_out';
-  /** Shop mode: retail only — no “$X with a box” secondary. */
-  const showBoxOffer = showMember && !shopCart;
+  /** Shop / season-closed browse: retail only — no “$X with a box” secondary. */
+  const showBoxOffer = showMember && !shopCart && !seasonClosed;
   /** Box stock exhausted (box-only items like books never report sold_out via availability). */
   const boxSoldOut = isCatalogItemSoldOut(item);
   const description = item.description?.trim() ?? '';
@@ -431,7 +434,7 @@ export function StorefrontProductTile({
                 : boxOnlyAvailabilityLine()}
             </Text>
           </View>
-        ) : isSoldOut ? (
+        ) : isSoldOut && !seasonClosed ? (
           <Text style={[styles.price, styles.soldOutPrice]}>Sold out</Text>
         ) : showBoxOffer && hasStartedBox ? (
           <View style={styles.priceRow}>
@@ -455,7 +458,7 @@ export function StorefrontProductTile({
           <Text style={styles.price}>{defaultPrice}</Text>
         )}
       </TouchableOpacity>
-      {shopCart && cartRelation === 'in_cart' && onBoxQtyChange ? (
+      {seasonClosed ? null : shopCart && cartRelation === 'in_cart' && onBoxQtyChange ? (
         <View style={styles.chipRow}>
           <CartQtyStepper
             quantity={boxQuantity}

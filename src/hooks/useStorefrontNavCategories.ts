@@ -5,13 +5,14 @@ import {
 } from '../constants/storefrontCategories';
 import { useCatalog } from './useCatalog';
 import { useCatalogAvailabilityMap } from './useCatalogAvailabilityMap';
-import { useStorefrontHomeMode } from './useStorefrontHomeMode';
+import { shopCommerceOpen, useStorefrontHomeMode } from './useStorefrontHomeMode';
 import { categoryHasBuyableItems } from '../services/catalog/shopMerch';
 import { getHanukkahConfig, peekHanukkahConfig } from '../services/firestore/config';
 
 /**
- * Primary nav categories. After lock (shop mode), hide categories with zero
- * buyable (in-stock FBA) items. Family-link browsers keep the full nav.
+ * Primary nav categories. While à la carte shop is open after lock, hide
+ * categories with zero buyable items. Season-closed browse keeps the full list
+ * (home hides this bar entirely).
  */
 export function useStorefrontNavCategories(): StorefrontCategoryDef[] {
   const { items } = useCatalog();
@@ -20,7 +21,8 @@ export function useStorefrontNavCategories(): StorefrontCategoryDef[] {
   const [startsOn, setStartsOn] = useState<string | null>(
     () => peekHanukkahConfig()?.startsOn ?? null
   );
-  const requireBuyable = useStorefrontHomeMode(lockAt, startsOn) === 'shop';
+  const homeMode = useStorefrontHomeMode(lockAt, startsOn);
+  const requireBuyable = homeMode === 'shop' && shopCommerceOpen(homeMode);
 
   useEffect(() => {
     let cancelled = false;
