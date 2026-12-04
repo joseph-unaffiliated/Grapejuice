@@ -7,7 +7,7 @@ import { HOW_TO_LIGHT_CANDLES_COPY } from '../../constants/storefrontHowToLightC
 import { HOW_TO_PLAY_DREIDEL_COPY } from '../../constants/storefrontHowToPlayDreidelCopy';
 import { useCatalog } from '../../hooks/useCatalog';
 import { getHanukkahConfig, peekHanukkahConfig } from '../../services/firestore/config';
-import { getHanukkahStatus } from '../../services/hanukkah/dates';
+import { tonightHanukkahNight } from '../../services/hanukkah/dates';
 import type { MainStackParamList } from '../../navigation/types';
 import type { CatalogItem } from '../../types/pilot';
 import { Hanukkiah } from '../../components/mobile/Hanukkiah';
@@ -32,15 +32,9 @@ function useStartsOn(): string | null {
   return startsOn;
 }
 
-/** Which night tonight is (1-8) during Hanukkah; 1 before it starts; 8 after. */
-function tonightNight(startsOn: string | null, now = new Date()): { night: number; date: Date | null } {
-  if (!startsOn) return { night: 1, date: null };
-  const status = getHanukkahStatus(startsOn, now);
-  const start = new Date(startsOn);
-  if (status.phase === 'before') return { night: 1, date: start };
-  if (status.phase === 'after') return { night: 8, date: new Date(start.getTime() + 7 * 86_400_000) };
-  const n = Math.min(8, Math.max(1, Math.floor((now.getTime() - start.getTime()) / 86_400_000) + 1));
-  return { night: n, date: new Date(start.getTime() + (n - 1) * 86_400_000) };
+/** Which night tonight is (1-8): night 1 is the eve before the first day. */
+function tonightNight(startsOn: string | null, now = new Date()): { night: number } {
+  return { night: startsOn ? tonightHanukkahNight(startsOn, now) : 1 };
 }
 
 export function MobileHowToLightCandles() {

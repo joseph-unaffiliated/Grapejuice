@@ -60,7 +60,8 @@ export function getHanukkahStatus(startsOn: string | null, now = new Date()): Ha
   }
 
   if (today <= endDate) {
-    const night = Math.min(HANUKKAH_NIGHTS, dayDiff(startDate, today) + 1);
+    // Night 1 is the evening before the first day, so the first day (startDate) is night 2.
+    const night = Math.min(HANUKKAH_NIGHTS, dayDiff(startDate, today) + 2);
     return {
       phase: 'during',
       startDate,
@@ -79,6 +80,14 @@ export function getHanukkahStatus(startsOn: string | null, now = new Date()): Ha
     daysUntilStart: null,
     daysUntilEnd: null,
   };
+}
+
+/** Which night is tonight (1–8). The eve before the first day is night 1; after the holiday, night 8. */
+export function tonightHanukkahNight(startsOn: string | null, now = new Date()): number {
+  const status = getHanukkahStatus(startsOn, now);
+  if (status.phase === 'before') return 1;
+  if (status.phase === 'after') return HANUKKAH_NIGHTS;
+  return status.night ?? 1;
 }
 
 export function formatCountdown(targetIso: string | null, now = new Date()): string | null {
