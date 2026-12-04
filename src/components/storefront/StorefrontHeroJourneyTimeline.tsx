@@ -122,8 +122,9 @@ export function boxJourneyCopy(journey: BoxJourneyDates, now = new Date()) {
   let headline = 'Your Hanukkah box is underway';
   if (status.phase === 'before' && status.daysUntilStart != null) {
     const d = status.daysUntilStart;
-    headline =
-      d <= 1 ? 'tomorrow\nuntil hanukkah' : `${d} days\nuntil hanukkah`;
+    // Jewish days begin at sundown, so the eve of the first day is already night one.
+    if (d === 1) headline = 'Tonight is the first\nnight of Hanukkah';
+    else headline = `${d} days\nuntil hanukkah`;
   } else if (status.phase === 'during') {
     headline = status.night ? `Night ${status.night} of Hanukkah` : 'Hanukkah is here';
   } else if (status.phase === 'after') {

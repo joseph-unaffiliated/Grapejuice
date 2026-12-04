@@ -122,7 +122,8 @@ export function formatHanukkahWelcomeSubtext(startsOn: string | null, now = new 
   }
   const days = status.daysUntilStart;
   if (days == null) return 'Hanukkah help, box swaps, low-pressure practice';
-  if (days <= 1) return 'Hanukkah starts tomorrow';
+  // Jewish days begin at sundown: the eve of the first day is already the first night.
+  if (days === 1) return 'Hanukkah starts tonight';
   if (days < 14) return `Hanukkah is in ${days} day${days === 1 ? '' : 's'}`;
   const weeks = Math.round(days / 7);
   return weeks === 1 ? 'Hanukkah is in 1 week' : `Hanukkah is in ${weeks} weeks`;
