@@ -6,7 +6,7 @@
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import * as logger from './logger';
 import { onSchedule } from './sentry';
-import { customerioAppApiKey, sendEmail } from './email';
+import { sendEmail } from './email';
 import { debriefLinkFor, ensureDebriefToken } from './debriefSession';
 import { enabledStageSet } from './program/config';
 import { etDate } from './program/time';
@@ -70,7 +70,7 @@ export async function runPilotSurveyReminders(db: Firestore, now = new Date()): 
 }
 
 export const scheduledPilotSurveyReminders = onSchedule(
-  { schedule: 'every day 10:30', timeZone: 'America/New_York', memory: '512MiB', secrets: [customerioAppApiKey] },
+  { schedule: 'every day 10:30', timeZone: 'America/New_York', memory: '512MiB' },
   async () => {
     try {
       await runPilotSurveyReminders(getFirestore());

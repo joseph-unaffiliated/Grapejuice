@@ -6,7 +6,7 @@ import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { createCardSetupIntent, stripe, stripePublishableKey, verifyWebhook } from './stripe';
-import { customerioAppApiKey, sendEmail, sendDebriefReminderEmail, sendGiftConfirmReminderEmail } from './email';
+import { sendEmail, sendDebriefReminderEmail, sendGiftConfirmReminderEmail } from './email';
 import { AUTO_SHIP_TAX_CENTS, unclaimedGiftShipDecision } from './giftShip';
 import { runUnclaimedGiftNotes } from './giftUnclaimed';
 import { runKosherNotices } from './kosherNotice';
@@ -3674,25 +3674,22 @@ export const reopenReceivedGiftBox = onCall(async (request) => {
 });
 
 /** Manual trigger for ops — send debrief reminder to one email. */
-export const sendDebriefReminders = onCall(
-  { secrets: [customerioAppApiKey] },
-  async (request) => {
-    if (!request.auth?.uid) throw new HttpsError('unauthenticated', 'Sign in required.');
-    if (!isAdminToken(request.auth.token as { admin?: boolean; email?: string; email_verified?: boolean })) {
-      throw new HttpsError('permission-denied', 'Admin only.');
-    }
-    const to = String(request.data?.email ?? '').trim();
-    const attempt = request.data?.attempt === 2 ? 2 : 1;
-    if (!to.includes('@')) throw new HttpsError('invalid-argument', 'email is required.');
-    const claimUrl = `${process.env.PILOT_APP_BASE_URL ?? 'https://app.grapejuice.co'}/?preview=debrief`;
-    await sendDebriefReminderEmail({ to, attempt, claimUrl });
-    return { ok: true, attempt };
+export const sendDebriefReminders = onCall(async (request) => {
+  if (!request.auth?.uid) throw new HttpsError('unauthenticated', 'Sign in required.');
+  if (!isAdminToken(request.auth.token as { admin?: boolean; email?: string; email_verified?: boolean })) {
+    throw new HttpsError('permission-denied', 'Admin only.');
   }
-);
+  const to = String(request.data?.email ?? '').trim();
+  const attempt = request.data?.attempt === 2 ? 2 : 1;
+  if (!to.includes('@')) throw new HttpsError('invalid-argument', 'email is required.');
+  const claimUrl = `${process.env.PILOT_APP_BASE_URL ?? 'https://app.grapejuice.co'}/?preview=debrief`;
+  await sendDebriefReminderEmail({ to, attempt, claimUrl });
+  return { ok: true, attempt };
+});
 
 /** Daily batch — eligible users who have not completed debrief (only after Hanukkah ends). */
 export const scheduledDebriefReminders = onSchedule(
-  { schedule: 'every day 10:00', timeZone: 'America/New_York', secrets: [customerioAppApiKey] },
+  { schedule: 'every day 10:00', timeZone: 'America/New_York' },
   async () => {
     await runDebriefReminderBatch(db);
   }

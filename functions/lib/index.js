@@ -3011,7 +3011,7 @@ exports.reopenReceivedGiftBox = (0, sentry_1.onCall)(async (request) => {
     return { ok: true };
 });
 /** Manual trigger for ops — send debrief reminder to one email. */
-exports.sendDebriefReminders = (0, sentry_1.onCall)({ secrets: [email_1.customerioAppApiKey] }, async (request) => {
+exports.sendDebriefReminders = (0, sentry_1.onCall)(async (request) => {
     var _a, _b, _c, _d, _e;
     if (!((_a = request.auth) === null || _a === void 0 ? void 0 : _a.uid))
         throw new sentry_1.HttpsError('unauthenticated', 'Sign in required.');
@@ -3027,7 +3027,7 @@ exports.sendDebriefReminders = (0, sentry_1.onCall)({ secrets: [email_1.customer
     return { ok: true, attempt };
 });
 /** Daily batch — eligible users who have not completed debrief (only after Hanukkah ends). */
-exports.scheduledDebriefReminders = (0, sentry_1.onSchedule)({ schedule: 'every day 10:00', timeZone: 'America/New_York', secrets: [email_1.customerioAppApiKey] }, async () => {
+exports.scheduledDebriefReminders = (0, sentry_1.onSchedule)({ schedule: 'every day 10:00', timeZone: 'America/New_York' }, async () => {
     await (0, debriefReminders_1.runDebriefReminderBatch)(db);
 });
 /** Daily batch — lock countdown for users with uncommitted box drafts. */

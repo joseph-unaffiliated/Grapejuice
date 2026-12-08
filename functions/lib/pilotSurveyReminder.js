@@ -73,7 +73,7 @@ async function runPilotSurveyReminders(db, now = new Date()) {
     await db.doc('programJobs/pilotSurvey').set({ at: now.toISOString(), ok: true, sent });
     return { sent };
 }
-exports.scheduledPilotSurveyReminders = (0, sentry_1.onSchedule)({ schedule: 'every day 10:30', timeZone: 'America/New_York', memory: '512MiB', secrets: [email_1.customerioAppApiKey] }, async () => {
+exports.scheduledPilotSurveyReminders = (0, sentry_1.onSchedule)({ schedule: 'every day 10:30', timeZone: 'America/New_York', memory: '512MiB' }, async () => {
     try {
         await runPilotSurveyReminders((0, firestore_1.getFirestore)());
     }
