@@ -247,8 +247,7 @@ const MOBILE_NO_FOOTER_ROUTES = new Set([
   'SetPassword',
   'ConnectGoogle',
   'Rav',
-  'Reflection',
-  'HanukkahFeedback',
+  'Debrief',
 ]);
 
 export function StorefrontChrome(props: Props) {

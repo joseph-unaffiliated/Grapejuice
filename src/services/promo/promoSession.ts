@@ -11,6 +11,7 @@ import type { PromoTerms } from './promoPricing';
  */
 
 const REF_KEY = 'gj.promo.ref';
+const FAMILY_REF_KEY = 'gj.family.ref';
 const CODE_KEY = 'gj.promo.code';
 const REF_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -111,7 +112,55 @@ export async function checkPromo(input: PromoRequest & { visitorId?: string | nu
   return data;
 }
 
-/** Once at boot (App.web.tsx). A ?ref= that isn't one of our influencers never replaces a real one. */
+function setStoredFamilyRef(code: string): void {
+  if (!isWeb()) return;
+  try {
+    window.localStorage.setItem(FAMILY_REF_KEY, JSON.stringify({ code, at: new Date().toISOString() }));
+  } catch {
+    /* private mode */
+  }
+}
+
+export function storedFamilyRef(): string | null {
+  if (!isWeb()) return null;
+  try {
+    const raw = window.localStorage.getItem(FAMILY_REF_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { code?: unknown; at?: unknown };
+    if (typeof parsed.code !== 'string' || typeof parsed.at !== 'string') return null;
+    if (Date.now() - Date.parse(parsed.at) > REF_WINDOW_MS) {
+      window.localStorage.removeItem(FAMILY_REF_KEY);
+      return null;
+    }
+    return parsed.code;
+  } catch {
+    return null;
+  }
+}
+
+export function clearStoredFamilyRef(): void {
+  if (!isWeb()) return;
+  try {
+    window.localStorage.removeItem(FAMILY_REF_KEY);
+  } catch {
+    /* private mode */
+  }
+}
+
+/** Called once a user authenticates/signs up. Credits the referrer $10 (up to 5 families) and clears the code. */
+export async function claimStoredFamilyReferral(): Promise<void> {
+  const code = storedFamilyRef();
+  if (!code || !functions) return;
+  try {
+    const callable = httpsCallable<{ code: string }, { ok: boolean; reason: string }>(functions, 'claimFamilyReferral');
+    await callable({ code });
+    clearStoredFamilyRef();
+  } catch {
+    // Transient network error: keep the code in localStorage so the next session can retry.
+  }
+}
+
+/** Once at boot (App.web.tsx). A ?ref= that isn't one of our influencers is saved as a family referral code. */
 export function capturePromoFromWindow(): void {
   if (!isWeb()) return;
   const landing = window.__gjPromoLanding;
@@ -120,11 +169,18 @@ export function capturePromoFromWindow(): void {
   if (landing.code) setStoredCode(landing.code);
   const slug = landing.ref;
   if (!slug) return;
+  // Save immediately so a fast signup within 1.5s isn't missed; clear if it resolves to an influencer slug.
+  setStoredFamilyRef(slug);
   setTimeout(() => {
     checkPromo({ ref: slug, recordVisit: true, visitorId: getVisitorId() })
       .then((res) => {
-        if (res.influencer) setStoredRef(res.influencer.slug);
+        if (res.influencer) {
+          clearStoredFamilyRef();
+          setStoredRef(res.influencer.slug);
+        }
       })
-      .catch(() => setStoredRef(slug));
+      .catch(() => {
+        setStoredRef(slug);
+      });
   }, 1500);
 }

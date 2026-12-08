@@ -21,6 +21,7 @@ const firestore_1 = require("firebase-admin/firestore");
 const logger = require("./logger");
 const sentry_1 = require("./sentry");
 const debriefReward_1 = require("./debriefReward");
+const debriefSession_1 = require("./debriefSession");
 const guestSessions_1 = require("./guestSessions");
 const loginLinks_1 = require("./loginLinks");
 const promoPricing_1 = require("./promoPricing");
@@ -374,8 +375,12 @@ async function recordInfluencerVisit(db, slug, rawVisitorId) {
 // ---------------------------------------------------------------------------
 // awardDebriefCredit: the post-Hanukkah reflection credit, server-side so clients can't write credit
 // ---------------------------------------------------------------------------
+/**
+ * Legacy callable kept for older web builds. The debrief flow now grants its reward inside
+ * `submitDebrief` (functions/src/debriefSession.ts), and this delegates to the same shared grant.
+ */
 exports.awardDebriefCredit = (0, sentry_1.onCall)(async (request) => {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j;
     const uid = (_a = request.auth) === null || _a === void 0 ? void 0 : _a.uid;
     if (!uid)
         throw new sentry_1.HttpsError('unauthenticated', 'Sign in required.');
@@ -384,66 +389,29 @@ exports.awardDebriefCredit = (0, sentry_1.onCall)(async (request) => {
     const householdId = typeof ((_b = userSnap.data()) === null || _b === void 0 ? void 0 : _b.householdId) === 'string' ? userSnap.data().householdId : '';
     if (!householdId)
         throw new sentry_1.HttpsError('failed-precondition', 'No household.');
-    const enrollment = await db.doc(`pilotEnrollments/${householdId}`).get();
-    const pilotStatus = (_c = enrollment.data()) === null || _c === void 0 ? void 0 : _c.status;
-    const pilot = pilotStatus === 'enrolled' || pilotStatus === 'awaiting_checkout';
-    const markerRef = db.doc(`creditAwards/debrief_${HOLIDAY_ID}_${uid}`);
-    const options = pilot ? [] : (0, debriefReward_1.debriefRewardOptions)((0, debriefReward_1.etDay)());
-    if (((_d = request.data) === null || _d === void 0 ? void 0 : _d.dryRun) === true) {
-        const marker = await markerRef.get();
+    const { audience } = await (0, debriefSession_1.audienceFor)(db, householdId);
+    const today = (0, debriefReward_1.etDay)();
+    const options = audience === 'box' ? (0, debriefReward_1.debriefRewardOptions)(today) : [];
+    if (((_c = request.data) === null || _c === void 0 ? void 0 : _c.dryRun) === true) {
+        const marker = await db.doc(`creditAwards/debrief_${HOLIDAY_ID}_${uid}`).get();
         return {
             awardedCents: 0,
-            reward: (_f = (_e = marker.data()) === null || _e === void 0 ? void 0 : _e.reward) !== null && _f !== void 0 ? _f : (marker.exists ? 'credit' : null),
+            reward: (_e = (_d = marker.data()) === null || _d === void 0 ? void 0 : _d.reward) !== null && _e !== void 0 ? _e : (marker.exists ? 'credit' : null),
             options: marker.exists ? [] : options,
-            skipped: pilot ? 'pilot' : options.length ? null : 'closed',
+            skipped: audience === 'pilot' ? 'pilot' : null,
         };
     }
-    if (pilot)
+    if (audience !== 'box')
         return { awardedCents: 0, reward: null, options: [], skipped: 'pilot' };
-    if (!options.length)
-        return { awardedCents: 0, reward: null, options: [], skipped: 'closed' };
-    const reward = ((_g = request.data) === null || _g === void 0 ? void 0 : _g.reward) === 'gift_card' ? 'gift_card' : 'credit';
+    const reward = ((_f = request.data) === null || _f === void 0 ? void 0 : _f.reward) === 'gift_card' ? 'gift_card' : 'credit';
     if (!options.includes(reward))
         throw new sentry_1.HttpsError('failed-precondition', 'That reward is not available today.');
     const reflection = await db.doc(`users/${uid}/reflection/${HOLIDAY_ID}`).get();
     if (!(0, debriefReward_1.isDebriefComplete)(reflection.data()))
         throw new sentry_1.HttpsError('failed-precondition', 'Finish every question in the debrief first.');
-    const email = typeof ((_h = request.auth) === null || _h === void 0 ? void 0 : _h.token.email) === 'string' ? request.auth.token.email : String((_k = (_j = userSnap.data()) === null || _j === void 0 ? void 0 : _j.email) !== null && _k !== void 0 ? _k : '');
-    const hhRef = db.doc(`households/${householdId}`);
-    const giftRef = db.doc(`giftCardRequests/debrief_${HOLIDAY_ID}_${uid}`);
-    const now = new Date().toISOString();
-    const result = await db.runTransaction(async (tx) => {
-        var _a, _b, _c, _d;
-        const [marker, hh] = await Promise.all([tx.get(markerRef), tx.get(hhRef)]);
-        if (marker.exists)
-            return { awardedCents: 0, reward: (_b = (_a = marker.data()) === null || _a === void 0 ? void 0 : _a.reward) !== null && _b !== void 0 ? _b : 'credit' };
-        const members = (_d = (_c = hh.data()) === null || _c === void 0 ? void 0 : _c.memberIds) !== null && _d !== void 0 ? _d : [];
-        if (!hh.exists || !members.includes(uid))
-            throw new sentry_1.HttpsError('permission-denied', 'Not a household member.');
-        const amountCents = reward === 'credit' ? debriefReward_1.DEBRIEF_CREDIT_CENTS : debriefReward_1.DEBRIEF_GIFT_CARD_CENTS;
-        tx.set(markerRef, { uid, householdId, reward, amountCents, createdAt: now });
-        if (reward === 'credit') {
-            tx.update(hhRef, { platformCreditCents: firestore_1.FieldValue.increment(debriefReward_1.DEBRIEF_CREDIT_CENTS), updatedAt: now });
-        }
-        else {
-            tx.set(giftRef, {
-                uid,
-                householdId,
-                email,
-                vendor: 'amazon',
-                amountCents,
-                holidayId: HOLIDAY_ID,
-                status: 'pending',
-                debriefVerifiedAt: now,
-                createdAt: now,
-            });
-        }
-        return { awardedCents: amountCents, reward };
-    });
-    if (result.awardedCents > 0 && result.reward === 'gift_card') {
-        await db.collection('programAlerts').add({ at: now, kind: 'debrief_gift_card', uid, email, open: true });
-    }
-    return Object.assign(Object.assign({}, result), { options: [], skipped: null });
+    const email = typeof ((_g = request.auth) === null || _g === void 0 ? void 0 : _g.token.email) === 'string' ? request.auth.token.email : String((_j = (_h = userSnap.data()) === null || _h === void 0 ? void 0 : _h.email) !== null && _j !== void 0 ? _j : '');
+    const granted = await (0, debriefSession_1.grantDebriefReward)(db, { uid, householdId, reward, todayEt: today, email });
+    return { awardedCents: granted.awardedCents, reward: granted.reward, options: [], skipped: null };
 });
 function fail(message) {
     throw new sentry_1.HttpsError('invalid-argument', message);

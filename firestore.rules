@@ -30,8 +30,10 @@ service cloud.firestore {
       match /aiChats/{threadId} {
         allow read, write: if isUser(userId);
       }
+      /** Debrief answers are written by functions only (functions/src/debriefSession.ts). Members can read their own. */
       match /reflection/{holidayId} {
-        allow read, write: if isUser(userId);
+        allow read: if isUser(userId);
+        allow write: if false;
       }
     }
 
@@ -207,6 +209,17 @@ service cloud.firestore {
     }
     /** Post-charge box changes requested by ops (functions/src/boxAdjustment.ts). Functions only. */
     match /boxAdjustments/{adjustmentId} {
+      allow read, write: if false;
+    }
+    /** Post-Hanukkah debrief links (functions/src/debriefSession.ts). Functions only: a token resolves to its user server-side. */
+    match /debriefTokens/{token} {
+      allow read, write: if false;
+    }
+    /** Family referral codes and redemptions (functions/src/familyReferrals.ts). Functions only. */
+    match /familyReferrals/{code} {
+      allow read, write: if false;
+    }
+    match /familyReferralRedemptions/{userId} {
       allow read, write: if false;
     }
     /** Complimentary shipments to partners and supporters (functions/src/complimentaryOrders.ts). Functions only. */

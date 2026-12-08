@@ -302,7 +302,19 @@ exports.PROGRAM_PIECES = [
         preview: 'Submit your debrief by Jan 15',
         cta: 'Start the debrief',
         who: 'Enrolled pilots only. Not the $20 Amazon note.',
-        when: 'December and January, two follow-ups',
+        when: 'From Dec 14, up to 3 sends (5-day gap)',
+    },
+    {
+        id: 'debrief',
+        stage: 'debrief',
+        session: 2,
+        channel: 'grapejuice',
+        title: 'Hanukkah box debrief outreach',
+        subject: 'How was Hanukkah? Quick debrief',
+        preview: 'Finish by Dec 31 for $80 credit, or Jan 31 for $80 credit / $20 Amazon gift card',
+        cta: 'Start debrief',
+        who: 'Charged Hanukkah box families (non-pilot, non-gift, non-shop).',
+        when: 'Dec 13–31 (2 attempts, 7-day gap) + Jan 1 & Jan 25 (credit or Amazon choice)',
     },
 ];
 exports.OFFER_CODES = [

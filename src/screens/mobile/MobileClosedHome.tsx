@@ -12,16 +12,26 @@ type Props = {
   onNotify: () => void;
   onShop: () => void;
   onAccount: () => void;
+  /** When signed in with an incomplete post-Hanukkah debrief, hero switches to debrief CTA. */
+  debriefPendingBody?: string | null;
+  onDebrief?: () => void;
 };
 
 /** Phone home once Hanukkah is over: boxes closed, the store stays open, Passover is next. */
-export function MobileClosedHome({ year, notified, onNotify, onShop, onAccount }: Props) {
+export function MobileClosedHome({ year, notified, onNotify, onShop, onAccount, debriefPendingBody, onDebrief }: Props) {
   return (
     <View>
       <Image source={HERO} style={styles.hero} resizeMode="cover" accessibilityIgnoresInvertColors />
       <View style={styles.pad}>
-        <Text style={mType.h1} {...balanceProps}>Hanukkah boxes are closed for {year}</Text>
-        <Text style={styles.body} {...balanceProps}>Thank you for celebrating with us. We hope your eight nights were bright.</Text>
+        <Text style={mType.h1} {...balanceProps}>
+          {debriefPendingBody ? 'Thanks for celebrating with us!' : `Hanukkah boxes are closed for ${year}`}
+        </Text>
+        <Text style={styles.body} {...balanceProps}>
+          {debriefPendingBody ?? 'Thank you for celebrating with us. We hope your eight nights were bright.'}
+        </Text>
+        {debriefPendingBody && onDebrief ? (
+          <MobileButton label="Complete your debrief" onPress={onDebrief} height={50} style={{ marginTop: 16 }} />
+        ) : null}
       </View>
       <View style={styles.closed}>
         <Text style={styles.closedTitle}>Still need something?</Text>

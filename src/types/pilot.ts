@@ -509,7 +509,7 @@ export type HolidayReflection = {
   favoriteNight: string;
   updatedAt: string;
   platformCreditAwardedCents?: number;
-  /** Post-holiday feedback survey (HanukkahFeedbackScreen). */
+  /** Post-holiday feedback survey (superseded by the debrief in src/screens/debrief). */
   feedback?: HolidayFeedbackResponse;
 };
 

@@ -6,8 +6,8 @@
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import * as logger from './logger';
 import { onSchedule } from './sentry';
-import { sendEmail } from './email';
-import { appOrigin } from './guestSessions';
+import { customerioAppApiKey, sendEmail } from './email';
+import { debriefLinkFor, ensureDebriefToken } from './debriefSession';
 import { enabledStageSet } from './program/config';
 import { etDate } from './program/time';
 
@@ -27,11 +27,13 @@ export async function runPilotSurveyReminders(db: Firestore, now = new Date()): 
     db.collection('pilotEnrollments').get(),
     db.collection('users').select('email', 'householdId').get(),
   ]);
-  const emailByHousehold = new Map<string, string>();
+  const emailByHousehold = new Map<string, { email: string; uid: string }>();
   for (const u of users.docs) {
     const hid = u.data().householdId;
     const email = u.data().email;
-    if (typeof hid === 'string' && typeof email === 'string') emailByHousehold.set(hid, email.trim().toLowerCase());
+    if (typeof hid === 'string' && typeof email === 'string') {
+      emailByHousehold.set(hid, { email: email.trim().toLowerCase(), uid: u.id });
+    }
   }
   let sent = 0;
   for (const e of enrollments.docs) {
@@ -42,14 +44,15 @@ export async function runPilotSurveyReminders(db: Firestore, now = new Date()): 
     if (attempts >= 3) continue;
     const last = typeof e.data().surveyReminderAt === 'string' ? Date.parse(e.data().surveyReminderAt) : 0;
     if (last && now.getTime() - last < 5 * 86_400_000) continue;
-    const email = emailByHousehold.get(e.id);
-    if (!email?.includes('@')) continue;
+    const target = emailByHousehold.get(e.id);
+    if (!target?.email.includes('@')) continue;
     const deferred = typeof e.data().deferredChargeCents === 'number' ? e.data().deferredChargeCents : null;
+    const token = await ensureDebriefToken(db, target.uid);
     const statusSend = await sendEmail({
-      to: email,
+      to: target.email,
       template: 'program-survey',
       data: {
-        cta_url: `${appOrigin()}/debrief?utm_source=lifecycle&utm_medium=email&utm_campaign=pilot_survey`,
+        cta_url: `${debriefLinkFor(token)}?utm_source=lifecycle&utm_medium=email&utm_campaign=pilot_survey`,
         deferred_cents: deferred,
         credit_cents: 0,
         attempt: attempts + 1,
@@ -67,7 +70,7 @@ export async function runPilotSurveyReminders(db: Firestore, now = new Date()): 
 }
 
 export const scheduledPilotSurveyReminders = onSchedule(
-  { schedule: 'every day 10:30', timeZone: 'America/New_York', memory: '512MiB' },
+  { schedule: 'every day 10:30', timeZone: 'America/New_York', memory: '512MiB', secrets: [customerioAppApiKey] },
   async () => {
     try {
       await runPilotSurveyReminders(getFirestore());

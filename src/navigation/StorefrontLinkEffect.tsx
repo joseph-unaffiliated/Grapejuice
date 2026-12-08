@@ -67,6 +67,7 @@ export function StorefrontLinkEffect() {
   useEffect(() => {
     const preview = readDevPreviewFromWindow();
     if (preview && !STOREFRONT_PREVIEW_KEYS.has(preview.key)) {
+      pending.current = null;
       return;
     }
 

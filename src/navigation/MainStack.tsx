@@ -25,8 +25,7 @@ import { UpdatePaymentScreen } from '../screens/main/UpdatePaymentScreen';
 import { MarketplaceCheckoutScreen } from '../screens/storefront/MarketplaceCheckoutScreen';
 import { OrderConfirmationScreen } from '../screens/main/OrderConfirmationScreen';
 import { OrdersScreen } from '../screens/main/OrdersScreen';
-import { ReflectionFlowScreen } from '../screens/main/ReflectionFlowScreen';
-import { HanukkahFeedbackScreen } from '../screens/main/HanukkahFeedbackScreen';
+import { DebriefScreen } from '../screens/debrief/DebriefScreen';
 import { AboutHanukkahScreen } from '../screens/main/AboutHanukkahScreen';
 import { HistoryScreen } from '../screens/main/HistoryScreen';
 import { GiftGiveScreen } from '../screens/gift/GiftGiveScreen';
@@ -80,6 +79,7 @@ import {
 } from './giftFlowLink';
 import { contentRouteFromPath } from './contentLink';
 import { readPersistedPilotToken, readPilotTokenFromPath } from './pilotLink';
+import { isDebriefPath, readDebriefTokenFromPath } from './debriefLink';
 import { readStorePathFromBoot } from './storeLink';
 import {
   DEFAULT_STOREFRONT_CATEGORY,
@@ -119,6 +119,7 @@ function readHandoffInitialRoute(): keyof MainStackParamList {
     if (normalized === '/box' || normalized === '/my-box') return 'MyBox';
     if (normalized === '/checkout') return 'Checkout';
     if (readPilotTokenFromPath(normalized)) return 'PilotInvite';
+    if (isDebriefPath(normalized)) return 'Debrief';
     const contentRoute = contentRouteFromPath(normalized);
     if (contentRoute) return contentRoute;
     const store = readStorePathFromBoot();
@@ -396,7 +397,11 @@ export function MainStack() {
                   readPersistedPilotToken() ??
                   undefined,
               }
-            : null;
+            : initialRouteName === 'Debrief'
+              ? {
+                  token: readDebriefTokenFromPath(getBootLocation()?.pathname ?? '') ?? undefined,
+                }
+              : null;
   const bootLandingAtMount =
     initialRouteName === 'DynamicLanding'
       ? (() => {
@@ -573,14 +578,14 @@ export function MainStack() {
           options={{ title: 'Gift payment' }}
         />
         <Stack.Screen
-          name="Reflection"
-          component={ReflectionFlowScreen}
-          options={{ title: 'Reflection' }}
-        />
-        <Stack.Screen
-          name="HanukkahFeedback"
-          component={HanukkahFeedbackScreen}
-          options={{ title: 'Hanukkah feedback' }}
+          name="Debrief"
+          component={DebriefScreen}
+          options={{ title: 'Hanukkah debrief' }}
+          initialParams={
+            initialRouteName === 'Debrief'
+              ? (initialParams as MainStackParamList['Debrief'] | undefined)
+              : undefined
+          }
         />
         <Stack.Screen
           name="AboutHanukkah"

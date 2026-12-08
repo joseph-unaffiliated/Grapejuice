@@ -2,10 +2,11 @@ import * as logger from './logger';
 import type { Firestore } from 'firebase-admin/firestore';
 import { sendDebriefReminderEmail, sendDebriefChoiceEmail } from './email';
 import { sendDebriefReminderSms } from './sms';
-import { debriefRewardOptions, etDay, isDebriefComplete } from './debriefReward';
+import { debriefRemindersOpen, etDay, isDebriefComplete } from './debriefReward';
+import { enabledStageSet } from './program/config';
+import { debriefLinkFor, ensureDebriefToken, findBoxOrder } from './debriefSession';
 
 const HOLIDAY_ID = 'hanukkah-2026';
-const APP_BASE = process.env.PILOT_APP_BASE_URL ?? 'https://app.grapejuice.co';
 /** December credit reminders. */
 const DECEMBER_ATTEMPTS = 2;
 /** January choice email plus a last call. */
@@ -20,6 +21,8 @@ const HANUKKAH_NIGHTS = 8;
 const HANUKKAH_2026_START = '2026-12-05';
 /** Pilot families are Northeast US — season gate uses Eastern calendar days. */
 const SEASON_TZ = 'America/New_York';
+/** Approval stage for the whole debrief outreach. Nothing sends until this is enabled. */
+export const DEBRIEF_OUTREACH_STAGE = 'debrief';
 
 type UserReminderState = {
   email?: string;
@@ -55,7 +58,7 @@ export function firstDebriefSendDayIso(startsOn: string | null | undefined): str
   return firstSend.toISOString().slice(0, 10);
 }
 
-/** True once the Eastern calendar day is strictly after Hanukkah’s last night. */
+/** True once the Eastern calendar day is strictly after Hanukkah's last night. */
 export function isAfterHanukkahSeason(
   startsOn: string | null | undefined,
   now = new Date()
@@ -73,17 +76,22 @@ async function loadHanukkahStartsOn(db: Firestore): Promise<string | null> {
 /**
  * Post-Hanukkah debrief outreach. December: attempts 1–2 offer the $80 credit for a completed debrief.
  * January: attempt 3 on Jan 1 and a last call (attempt 4) from Jan 25 offer the credit or a $20 gift card.
- * Pilot participants are skipped; they have their own survey reminder and no debrief reward.
+ * Only Hanukkah box families are emailed (not shop, gift, or comp buyers, and not pilots; pilots have their own
+ * survey email). Nothing sends until the `debrief` stage is enabled in programConfig/lifecycle.
  */
 export async function runDebriefReminderBatch(db: Firestore): Promise<{ sent: number; skipped: number }> {
-  const startsOn = await loadHanukkahStartsOn(db);
-  const today = etDay();
-  const options = debriefRewardOptions(today);
-  if (!options.length) {
-    logger.info('Debrief reminder batch skipped — reward window closed', { todayEt: today });
+  const enabled = await enabledStageSet(db);
+  if (!enabled.has(DEBRIEF_OUTREACH_STAGE)) {
+    logger.info('Debrief reminder batch skipped — debrief outreach not approved', {});
     return { sent: 0, skipped: 0 };
   }
-  const january = options.includes('gift_card');
+  const today = etDay();
+  if (!debriefRemindersOpen(today)) {
+    logger.info('Debrief reminder batch skipped — reminder window closed', { todayEt: today });
+    return { sent: 0, skipped: 0 };
+  }
+  const startsOn = await loadHanukkahStartsOn(db);
+  const january = today >= '2027-01-01';
   if (!isAfterHanukkahSeason(startsOn)) {
     const firstSendDay = firstDebriefSendDayIso(startsOn);
     logger.info('Debrief reminder batch skipped — Hanukkah season not over yet', {
@@ -118,17 +126,46 @@ export async function runDebriefReminderBatch(db: Firestore): Promise<{ sent: nu
     }
 
     const hid = (userDoc.data() as { householdId?: string }).householdId;
-    if (hid) {
-      const status = (await db.doc(`pilotEnrollments/${hid}`).get()).data()?.status;
-      if (status === 'enrolled' || status === 'awaiting_checkout') {
-        await userDoc.ref.update({
-          debriefReminderEligible: false,
-          debriefReminderSkipped: 'pilot',
-          updatedAt: new Date().toISOString(),
-        });
-        skipped += 1;
-        continue;
-      }
+    if (!hid) {
+      await userDoc.ref.update({
+        debriefReminderEligible: false,
+        debriefReminderSkipped: 'no_household',
+        updatedAt: new Date().toISOString(),
+      });
+      skipped += 1;
+      continue;
+    }
+    const [enrollmentSnap, householdRewardSnap] = await Promise.all([
+      db.doc(`pilotEnrollments/${hid}`).get(),
+      db.doc(`creditAwards/debrief_${HOLIDAY_ID}_${hid}`).get(),
+    ]);
+    if (householdRewardSnap.exists) {
+      await userDoc.ref.update({
+        debriefReminderEligible: false,
+        updatedAt: new Date().toISOString(),
+      });
+      skipped += 1;
+      continue;
+    }
+    const status = enrollmentSnap.data()?.status;
+    if (status === 'enrolled' || status === 'awaiting_checkout') {
+      await userDoc.ref.update({
+        debriefReminderEligible: false,
+        debriefReminderSkipped: 'pilot',
+        updatedAt: new Date().toISOString(),
+      });
+      skipped += 1;
+      continue;
+    }
+    // Only families with a charged Hanukkah box get the reward emails.
+    if (!(await findBoxOrder(db, hid))) {
+      await userDoc.ref.update({
+        debriefReminderEligible: false,
+        debriefReminderSkipped: 'no_box_order',
+        updatedAt: new Date().toISOString(),
+      });
+      skipped += 1;
+      continue;
     }
 
     let attempt: number;
@@ -152,12 +189,12 @@ export async function runDebriefReminderBatch(db: Firestore): Promise<{ sent: nu
       continue;
     }
 
-    const claimUrl = `${APP_BASE}/?preview=debrief`;
     const email = user.email?.trim();
     if (!email?.includes('@')) {
       skipped += 1;
       continue;
     }
+    const claimUrl = debriefLinkFor(await ensureDebriefToken(db, uid));
 
     try {
       let delivered: boolean;

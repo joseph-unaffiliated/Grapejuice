@@ -8,24 +8,6 @@ function callable<Req, Res>(name: string) {
   return httpsCallable<Req, Res>(functions, name);
 }
 
-export type DebriefReward = 'credit' | 'gift_card';
-
-export type DebriefRewardResult = {
-  awardedCents: number;
-  /** Reward already given (or just given) to this user, if any. */
-  reward: DebriefReward | null;
-  /** Rewards still on offer today: credit only through Dec 31, credit or gift card Jan 1–31, none after. */
-  options: DebriefReward[];
-  skipped: 'pilot' | 'closed' | null;
-};
-
-export async function awardDebriefCredit(opts?: { dryRun?: boolean; reward?: DebriefReward }): Promise<DebriefRewardResult> {
-  const { data } = await callable<{ dryRun?: boolean; reward?: DebriefReward }, DebriefRewardResult>('awardDebriefCredit')(
-    opts?.dryRun ? { dryRun: true } : { reward: opts?.reward ?? 'credit' }
-  );
-  return data;
-}
-
 export type InfluencerPurchase = { date: string; kind: string; netCents: number; commissionCents: number };
 
 export type InfluencerStatsView = {

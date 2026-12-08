@@ -24,6 +24,7 @@ import {
 import { useGuestSessionStore } from './guestSessionStore';
 import { boxRevealHandoffActive } from '../services/box/boxBuildResume';
 import { useBoxPresenceStore } from './boxPresenceStore';
+import { claimStoredFamilyReferral } from '../services/promo/promoSession';
 import type { AuthReturnRoute } from './authFlowStore';
 
 let guestMergeInFlight: Promise<boolean> | null = null;
@@ -63,6 +64,7 @@ function commitAuthenticatedUser(
 ) {
   set({ user, isAuthenticated: true, isLoading: false, error: null });
   useBoxPresenceStore.getState().setWasAuthenticated(true);
+  void claimStoredFamilyReferral();
   // Mid box-reveal the guest store IS the box. Wiping it before the profile
   // catches up remounts onboarding on Your Family.
   if (clearGuest && !boxRevealHandoffActive()) {

@@ -6,6 +6,7 @@ import { ACCOUNT_PATH, accountFromState } from './accountLink';
 import { ORDERS_PATH, ordersFromState } from './ordersLink';
 import { adminPathFromState, adminScreenForPath } from './adminBoxesLink';
 import { pilotPathForToken, pilotTokenFromState } from './pilotLink';
+import { debriefPathFromState } from './debriefLink';
 import {
   CONNECT_GOOGLE_PATH,
   LOGIN_PATH,
@@ -99,6 +100,9 @@ export function browserPathForNavigationState(
 
   const pilotToken = pilotTokenFromState(state);
   if (pilotToken) return pilotPathForToken(pilotToken);
+
+  const debriefPath = debriefPathFromState(state);
+  if (debriefPath) return debriefPath;
 
   const giftLanding = giftLandingFromState(state);
   if (giftLanding) {

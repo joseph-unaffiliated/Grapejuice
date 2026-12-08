@@ -133,6 +133,8 @@ type Props = {
   shopHasBoxOrder?: boolean;
   /** Post-lock shop box holder secondary CTA — View order / Track package. */
   shopOrderCtaLabel?: string | null;
+  /** When signed in with an incomplete post-Hanukkah debrief, hero switches to debrief CTA. */
+  debriefPendingBody?: string | null;
 };
 
 function showJourney(mode: StorefrontHomeMode): boolean {
@@ -159,6 +161,7 @@ export function StorefrontHero({
   preRegisterLabel,
   shopHasBoxOrder = false,
   shopOrderCtaLabel = null,
+  debriefPendingBody = null,
 }: Props) {
   const { height, isCompact: compact } = useLayoutBreakpoint();
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -235,11 +238,11 @@ export function StorefrontHero({
       secondaryLabel = null;
       shopColdCtas = false;
     }
-  } else if (mode === 'passover' && signedIn) {
+  } else if (mode === 'passover' && debriefPendingBody) {
     headline = 'Thanks for celebrating with us!';
-    body = 'Let us know how it was for you';
+    body = debriefPendingBody;
     bodySecondary = null;
-    primaryLabel = 'Give Feedback (earn $50 in credit)';
+    primaryLabel = 'Complete your debrief';
     secondaryLabel = null;
   } else if (mode === 'passover') {
     headline = 'We hope you had a great Hanukkah!';

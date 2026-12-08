@@ -82,9 +82,11 @@ export type MainStackParamList = {
   /** `emailedLink`: signed-out buyer with an existing account; their receipt carries the sign-in link. */
   OrderConfirmation: { orderId: string; charged?: boolean; emailedLink?: boolean };
   Orders: undefined;
-  Reflection: undefined;
-  /** Post-Hanukkah feedback survey ($50 credit). */
-  HanukkahFeedback: undefined;
+  /**
+   * Post-Hanukkah debrief (`/debrief/<token>` from email, or `/debrief` signed in).
+   * `preview` is QA only (`?preview=debrief`): sample data, no writes.
+   */
+  Debrief: { token?: string; preview?: 'box' | 'pilot' | 'jan' | 'late' } | undefined;
   AboutHanukkah: undefined;
   History: undefined;
   /** Campaign landing — modular gift entry (`/gift`). */

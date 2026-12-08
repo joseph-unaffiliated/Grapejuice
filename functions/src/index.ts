@@ -6,7 +6,7 @@ import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { createCardSetupIntent, stripe, stripePublishableKey, verifyWebhook } from './stripe';
-import { sendEmail, sendDebriefReminderEmail, sendGiftConfirmReminderEmail } from './email';
+import { customerioAppApiKey, sendEmail, sendDebriefReminderEmail, sendGiftConfirmReminderEmail } from './email';
 import { AUTO_SHIP_TAX_CENTS, unclaimedGiftShipDecision } from './giftShip';
 import { runUnclaimedGiftNotes } from './giftUnclaimed';
 import { runKosherNotices } from './kosherNotice';
@@ -130,6 +130,14 @@ export { validateShippingAddress } from './addressValidation';
 export { retentionLead } from './retentionLead';
 export { unaffiliatedVisit } from './unaffiliated';
 export { adminPromotions, awardDebriefCredit, checkPromo, getMyInfluencerStats } from './promotions';
+export {
+  getDebriefSession,
+  saveDebriefProgress,
+  submitDebrief,
+  listDebriefGiftCards,
+  markDebriefGiftCardSent,
+} from './debriefSession';
+export { claimFamilyReferral } from './familyReferrals';
 export { scheduledFollowUpListAudience } from './followUpListAudience';
 export { scheduledInventoryWatch } from './inventoryWatch';
 export { recordBoxDraftHistory, recordGuestBoxHistory } from './boxHistory';
@@ -3666,20 +3674,29 @@ export const reopenReceivedGiftBox = onCall(async (request) => {
 });
 
 /** Manual trigger for ops — send debrief reminder to one email. */
-export const sendDebriefReminders = onCall(async (request) => {
-  if (!request.auth?.uid) throw new HttpsError('unauthenticated', 'Sign in required.');
-  const to = String(request.data?.email ?? '').trim();
-  const attempt = request.data?.attempt === 2 ? 2 : 1;
-  if (!to.includes('@')) throw new HttpsError('invalid-argument', 'email is required.');
-  const claimUrl = `${process.env.PILOT_APP_BASE_URL ?? 'https://app.grapejuice.co'}/?preview=debrief`;
-  await sendDebriefReminderEmail({ to, attempt, claimUrl });
-  return { ok: true, attempt };
-});
+export const sendDebriefReminders = onCall(
+  { secrets: [customerioAppApiKey] },
+  async (request) => {
+    if (!request.auth?.uid) throw new HttpsError('unauthenticated', 'Sign in required.');
+    if (!isAdminToken(request.auth.token as { admin?: boolean; email?: string; email_verified?: boolean })) {
+      throw new HttpsError('permission-denied', 'Admin only.');
+    }
+    const to = String(request.data?.email ?? '').trim();
+    const attempt = request.data?.attempt === 2 ? 2 : 1;
+    if (!to.includes('@')) throw new HttpsError('invalid-argument', 'email is required.');
+    const claimUrl = `${process.env.PILOT_APP_BASE_URL ?? 'https://app.grapejuice.co'}/?preview=debrief`;
+    await sendDebriefReminderEmail({ to, attempt, claimUrl });
+    return { ok: true, attempt };
+  }
+);
 
 /** Daily batch — eligible users who have not completed debrief (only after Hanukkah ends). */
-export const scheduledDebriefReminders = onSchedule('every day 10:00', async () => {
-  await runDebriefReminderBatch(db);
-});
+export const scheduledDebriefReminders = onSchedule(
+  { schedule: 'every day 10:00', timeZone: 'America/New_York', secrets: [customerioAppApiKey] },
+  async () => {
+    await runDebriefReminderBatch(db);
+  }
+);
 
 /** Daily batch — lock countdown for users with uncommitted box drafts. */
 export const scheduledLockReminders = onSchedule('every day 09:00', async () => {

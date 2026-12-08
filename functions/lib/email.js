@@ -32,7 +32,7 @@ const TEMPLATE_IDS = {
     'marketplace-order-confirmed': parseInt((_c = process.env.CUSTOMERIO_TEMPLATE_MARKETPLACE_ORDER_CONFIRMED) !== null && _c !== void 0 ? _c : '0', 10) || 13,
     /** Collaborator invite with a sign-in accept link — transactional message 20. */
     'partner-invite': parseInt((_d = process.env.CUSTOMERIO_TEMPLATE_PARTNER_INVITE) !== null && _d !== void 0 ? _d : '0', 10) || 20,
-    'debrief-reminder': parseInt((_e = process.env.CUSTOMERIO_TEMPLATE_DEBRIEF_REMINDER) !== null && _e !== void 0 ? _e : '0', 10) || 0,
+    'debrief-reminder': parseInt((_e = process.env.CUSTOMERIO_TEMPLATE_DEBRIEF_REMINDER) !== null && _e !== void 0 ? _e : '0', 10) || 4,
     'lock-reminder': parseInt((_f = process.env.CUSTOMERIO_TEMPLATE_LOCK_REMINDER) !== null && _f !== void 0 ? _f : '0', 10) || 0,
     'gift-claim': parseInt((_g = process.env.CUSTOMERIO_TEMPLATE_GIFT_CLAIM) !== null && _g !== void 0 ? _g : '0', 10) || 0,
     /** Gift box nobody has confirmed an address for yet — transactional message 18 (draft until approved). */
@@ -45,7 +45,7 @@ const TEMPLATE_IDS = {
         'grapejuice-gift-unclaimed-sender',
     /** Kosher food note. A string id is created on the first send. */
     'kosher-notice': parseInt((_l = process.env.CUSTOMERIO_TEMPLATE_KOSHER_NOTICE) !== null && _l !== void 0 ? _l : '0', 10) || 'grapejuice-kosher-notice',
-    'debrief-amazon': parseInt((_m = process.env.CUSTOMERIO_TEMPLATE_DEBRIEF_AMAZON) !== null && _m !== void 0 ? _m : '0', 10) || 0,
+    'debrief-amazon': parseInt((_m = process.env.CUSTOMERIO_TEMPLATE_DEBRIEF_AMAZON) !== null && _m !== void 0 ? _m : '0', 10) || 8,
     'box-discount': parseInt((_o = process.env.CUSTOMERIO_TEMPLATE_BOX_DISCOUNT) !== null && _o !== void 0 ? _o : '0', 10) || 0,
     welcome: parseInt((_p = process.env.CUSTOMERIO_TEMPLATE_WELCOME) !== null && _p !== void 0 ? _p : '0', 10) || 12,
     /** Hanukkah box — transactional message 15. */

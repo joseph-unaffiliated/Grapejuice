@@ -11,7 +11,7 @@ const firestore_1 = require("firebase-admin/firestore");
 const logger = require("./logger");
 const sentry_1 = require("./sentry");
 const email_1 = require("./email");
-const guestSessions_1 = require("./guestSessions");
+const debriefSession_1 = require("./debriefSession");
 const config_1 = require("./program/config");
 const time_1 = require("./program/time");
 const START = '2026-12-14';
@@ -33,8 +33,9 @@ async function runPilotSurveyReminders(db, now = new Date()) {
     for (const u of users.docs) {
         const hid = u.data().householdId;
         const email = u.data().email;
-        if (typeof hid === 'string' && typeof email === 'string')
-            emailByHousehold.set(hid, email.trim().toLowerCase());
+        if (typeof hid === 'string' && typeof email === 'string') {
+            emailByHousehold.set(hid, { email: email.trim().toLowerCase(), uid: u.id });
+        }
     }
     let sent = 0;
     for (const e of enrollments.docs) {
@@ -49,15 +50,16 @@ async function runPilotSurveyReminders(db, now = new Date()) {
         const last = typeof e.data().surveyReminderAt === 'string' ? Date.parse(e.data().surveyReminderAt) : 0;
         if (last && now.getTime() - last < 5 * 86400000)
             continue;
-        const email = emailByHousehold.get(e.id);
-        if (!(email === null || email === void 0 ? void 0 : email.includes('@')))
+        const target = emailByHousehold.get(e.id);
+        if (!(target === null || target === void 0 ? void 0 : target.email.includes('@')))
             continue;
         const deferred = typeof e.data().deferredChargeCents === 'number' ? e.data().deferredChargeCents : null;
+        const token = await (0, debriefSession_1.ensureDebriefToken)(db, target.uid);
         const statusSend = await (0, email_1.sendEmail)({
-            to: email,
+            to: target.email,
             template: 'program-survey',
             data: {
-                cta_url: `${(0, guestSessions_1.appOrigin)()}/debrief?utm_source=lifecycle&utm_medium=email&utm_campaign=pilot_survey`,
+                cta_url: `${(0, debriefSession_1.debriefLinkFor)(token)}?utm_source=lifecycle&utm_medium=email&utm_campaign=pilot_survey`,
                 deferred_cents: deferred,
                 credit_cents: 0,
                 attempt: attempts + 1,
@@ -71,7 +73,7 @@ async function runPilotSurveyReminders(db, now = new Date()) {
     await db.doc('programJobs/pilotSurvey').set({ at: now.toISOString(), ok: true, sent });
     return { sent };
 }
-exports.scheduledPilotSurveyReminders = (0, sentry_1.onSchedule)({ schedule: 'every day 10:30', timeZone: 'America/New_York', memory: '512MiB' }, async () => {
+exports.scheduledPilotSurveyReminders = (0, sentry_1.onSchedule)({ schedule: 'every day 10:30', timeZone: 'America/New_York', memory: '512MiB', secrets: [email_1.customerioAppApiKey] }, async () => {
     try {
         await runPilotSurveyReminders((0, firestore_1.getFirestore)());
     }

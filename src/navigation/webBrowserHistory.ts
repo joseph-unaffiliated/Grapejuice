@@ -8,6 +8,7 @@ import { ACCOUNT_PATH } from './accountLink';
 import { ORDERS_PATH } from './ordersLink';
 import { adminScreenForPath } from './adminBoxesLink';
 import { readPilotTokenFromPath } from './pilotLink';
+import { isDebriefPath, readDebriefTokenFromPath } from './debriefLink';
 import { CONNECT_GOOGLE_PATH, SET_PASSWORD_PATH } from './loginLink';
 import { isOpsAdmin } from '../constants/admin';
 import {
@@ -207,6 +208,10 @@ function restoreFromPath(
   const pilotToken = readPilotTokenFromPath(path);
   if (pilotToken) {
     open('PilotInvite', { token: pilotToken });
+    return true;
+  }
+  if (isDebriefPath(path)) {
+    open('Debrief', { token: readDebriefTokenFromPath(path) ?? undefined });
     return true;
   }
   const giftBoxId = readGiftBoxIdFromPath(path);
@@ -465,6 +470,15 @@ export function installWebBrowserHistory(): () => void {
   const onPopState = (event: PopStateEvent) => {
     if (!navigationRef.isReady()) return;
     setGaDisabled(metaTrackingSuppressed());
+
+    // Debrief owns its own in-screen question step history; don't re-navigate React Navigation.
+    if (
+      event.state &&
+      typeof (event.state as { gjDebriefStep?: unknown }).gjDebriefStep === 'number' &&
+      isDebriefPath(window.location.pathname)
+    ) {
+      return;
+    }
 
     const nextIdx =
       event.state && typeof (event.state as GjHistoryState).idx === 'number'

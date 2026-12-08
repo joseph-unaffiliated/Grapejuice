@@ -67,6 +67,7 @@ import { useLayoutBreakpoint } from '../../hooks/useLayoutBreakpoint';
 import { useMobileLayout } from '../../hooks/useMobileLayout';
 import { MobileBoundary } from '../../components/mobile/MobileBoundary';
 import { MobileClosedHome } from '../mobile/MobileClosedHome';
+import { fetchDebriefSession, type DebriefSession } from '../../services/debrief/debriefApi';
 import { MobileHomeBody } from '../mobile/MobileHomeBody';
 import { useSession } from '../../hooks/useSession';
 import { usePaymentGate } from '../../hooks/usePaymentGate';
@@ -137,6 +138,38 @@ export function StorefrontHomeScreen() {
   const { byId: availabilityById } = useCatalogAvailabilityMap();
   const { ids: favoriteIds } = useWishlist();
   const shopRails = mode === 'shop';
+  const [debriefPendingBody, setDebriefPendingBody] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!signedIn || mode !== 'passover') {
+      setDebriefPendingBody(null);
+      return;
+    }
+    let cancelled = false;
+    fetchDebriefSession(null)
+      .then((s: DebriefSession) => {
+        if (cancelled) return;
+        if (s.status === 'completed') {
+          setDebriefPendingBody(null);
+          return;
+        }
+        if (s.audience === 'pilot') {
+          setDebriefPendingBody(`Submit your debrief by ${s.pilotDueLabel ?? 'Jan 15'} so your 3 pilot items stay free.`);
+        } else if (s.rewardWindow === 'dec') {
+          setDebriefPendingBody(`Share how Hanukkah went by Dec 31 for $${Math.round(s.rewardCreditCents / 100)} in Grapejuice credit.`);
+        } else if (s.rewardWindow === 'jan') {
+          setDebriefPendingBody(`Share how Hanukkah went by Jan 31 for $${Math.round(s.rewardCreditCents / 100)} credit or a $${Math.round(s.rewardGiftCardCents / 100)} Amazon gift card.`);
+        } else {
+          setDebriefPendingBody(`Share how Hanukkah went for $${Math.round(s.rewardCreditCents / 100)} in Grapejuice credit.`);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setDebriefPendingBody(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [signedIn, mode]);
 
   const merchRail = (railItems: typeof items) =>
     buildShopRail(railItems, availabilityById, favoriteIds, shopRails, railLimit * 2);
@@ -245,7 +278,7 @@ export function StorefrontHomeScreen() {
         goCheckout();
         return;
       case 'passover':
-        if (signedIn) navigation.navigate('HanukkahFeedback');
+        if (debriefPendingBody) navigation.navigate('Debrief');
         else goOurStory();
         return;
       case 'shop':
@@ -449,6 +482,7 @@ export function StorefrontHomeScreen() {
               preRegisterLabel={passoverInterest.marked ? PRE_REGISTERED_CTA_LABEL : undefined}
               shopHasBoxOrder={shopHasBoxOrder}
               shopOrderCtaLabel={shopOrderCtaLabel}
+              debriefPendingBody={debriefPendingBody}
             />
           }
         >
@@ -459,6 +493,8 @@ export function StorefrontHomeScreen() {
               onNotify={passoverInterest.toggle}
               onShop={() => goCategory('collection')}
               onAccount={() => navigation.navigate('MainTabs', { screen: 'Account' })}
+              debriefPendingBody={debriefPendingBody}
+              onDebrief={() => navigation.navigate('Debrief')}
             />
           ) : (
           <MobileHomeBody
@@ -502,6 +538,7 @@ export function StorefrontHomeScreen() {
         preRegisterLabel={passoverInterest.marked ? PRE_REGISTERED_CTA_LABEL : undefined}
         shopHasBoxOrder={shopHasBoxOrder}
         shopOrderCtaLabel={shopOrderCtaLabel}
+        debriefPendingBody={debriefPendingBody}
       />
       <Crossfade
         contentKey={

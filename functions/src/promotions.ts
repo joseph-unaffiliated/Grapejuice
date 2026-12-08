@@ -14,13 +14,12 @@ import { FieldValue, getFirestore, type DocumentData, type Firestore } from 'fir
 import * as logger from './logger';
 import { onCall, HttpsError } from './sentry';
 import {
-  DEBRIEF_CREDIT_CENTS,
-  DEBRIEF_GIFT_CARD_CENTS,
   debriefRewardOptions,
   etDay,
   isDebriefComplete,
   type DebriefReward,
 } from './debriefReward';
+import { audienceFor, grantDebriefReward } from './debriefSession';
 import { appOrigin, emailHash, isAdminToken, VISITOR_ID_RE } from './guestSessions';
 import { enforceRateLimits, normalizeEmail } from './loginLinks';
 import {
@@ -500,6 +499,10 @@ async function recordInfluencerVisit(db: Firestore, slug: string, rawVisitorId: 
 // awardDebriefCredit: the post-Hanukkah reflection credit, server-side so clients can't write credit
 // ---------------------------------------------------------------------------
 
+/**
+ * Legacy callable kept for older web builds. The debrief flow now grants its reward inside
+ * `submitDebrief` (functions/src/debriefSession.ts), and this delegates to the same shared grant.
+ */
 export const awardDebriefCredit = onCall(async (request) => {
   const uid = request.auth?.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in required.');
@@ -507,61 +510,26 @@ export const awardDebriefCredit = onCall(async (request) => {
   const userSnap = await db.doc(`users/${uid}`).get();
   const householdId = typeof userSnap.data()?.householdId === 'string' ? (userSnap.data()!.householdId as string) : '';
   if (!householdId) throw new HttpsError('failed-precondition', 'No household.');
-  const enrollment = await db.doc(`pilotEnrollments/${householdId}`).get();
-  const pilotStatus = enrollment.data()?.status;
-  const pilot = pilotStatus === 'enrolled' || pilotStatus === 'awaiting_checkout';
-  const markerRef = db.doc(`creditAwards/debrief_${HOLIDAY_ID}_${uid}`);
-  const options = pilot ? [] : debriefRewardOptions(etDay());
+  const { audience } = await audienceFor(db, householdId);
+  const today = etDay();
+  const options = audience === 'box' ? debriefRewardOptions(today) : [];
   if (request.data?.dryRun === true) {
-    const marker = await markerRef.get();
+    const marker = await db.doc(`creditAwards/debrief_${HOLIDAY_ID}_${uid}`).get();
     return {
       awardedCents: 0,
       reward: (marker.data()?.reward as DebriefReward | undefined) ?? (marker.exists ? 'credit' : null),
       options: marker.exists ? [] : options,
-      skipped: pilot ? 'pilot' : options.length ? null : 'closed',
+      skipped: audience === 'pilot' ? 'pilot' : null,
     };
   }
-  if (pilot) return { awardedCents: 0, reward: null, options: [], skipped: 'pilot' };
-  if (!options.length) return { awardedCents: 0, reward: null, options: [], skipped: 'closed' };
-
+  if (audience !== 'box') return { awardedCents: 0, reward: null, options: [], skipped: 'pilot' };
   const reward: DebriefReward = request.data?.reward === 'gift_card' ? 'gift_card' : 'credit';
   if (!options.includes(reward)) throw new HttpsError('failed-precondition', 'That reward is not available today.');
-
   const reflection = await db.doc(`users/${uid}/reflection/${HOLIDAY_ID}`).get();
   if (!isDebriefComplete(reflection.data())) throw new HttpsError('failed-precondition', 'Finish every question in the debrief first.');
-
   const email = typeof request.auth?.token.email === 'string' ? request.auth.token.email : String(userSnap.data()?.email ?? '');
-  const hhRef = db.doc(`households/${householdId}`);
-  const giftRef = db.doc(`giftCardRequests/debrief_${HOLIDAY_ID}_${uid}`);
-  const now = new Date().toISOString();
-  const result = await db.runTransaction(async (tx) => {
-    const [marker, hh] = await Promise.all([tx.get(markerRef), tx.get(hhRef)]);
-    if (marker.exists) return { awardedCents: 0, reward: (marker.data()?.reward as DebriefReward | undefined) ?? 'credit' };
-    const members = (hh.data()?.memberIds as unknown[]) ?? [];
-    if (!hh.exists || !members.includes(uid)) throw new HttpsError('permission-denied', 'Not a household member.');
-    const amountCents = reward === 'credit' ? DEBRIEF_CREDIT_CENTS : DEBRIEF_GIFT_CARD_CENTS;
-    tx.set(markerRef, { uid, householdId, reward, amountCents, createdAt: now });
-    if (reward === 'credit') {
-      tx.update(hhRef, { platformCreditCents: FieldValue.increment(DEBRIEF_CREDIT_CENTS), updatedAt: now });
-    } else {
-      tx.set(giftRef, {
-        uid,
-        householdId,
-        email,
-        vendor: 'amazon',
-        amountCents,
-        holidayId: HOLIDAY_ID,
-        status: 'pending',
-        debriefVerifiedAt: now,
-        createdAt: now,
-      });
-    }
-    return { awardedCents: amountCents, reward };
-  });
-  if (result.awardedCents > 0 && result.reward === 'gift_card') {
-    await db.collection('programAlerts').add({ at: now, kind: 'debrief_gift_card', uid, email, open: true });
-  }
-  return { ...result, options: [], skipped: null };
+  const granted = await grantDebriefReward(db, { uid, householdId, reward, todayEt: today, email });
+  return { awardedCents: granted.awardedCents, reward: granted.reward, options: [], skipped: null };
 });
 
 // ---------------------------------------------------------------------------

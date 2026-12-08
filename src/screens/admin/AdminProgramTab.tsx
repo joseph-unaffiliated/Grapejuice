@@ -56,6 +56,18 @@ type PersonView = {
   next: { action?: string; stage?: string; reason?: string; variant?: string } | null;
 };
 
+type GiftCardRow = {
+  id: string;
+  uid: string;
+  householdId: string;
+  email: string;
+  amountCents: number;
+  status: 'pending' | 'sent';
+  createdAt: string;
+  sentAt: string | null;
+  sentBy: string | null;
+};
+
 const call = <T,>(name: string) => httpsCallable<Record<string, unknown>, T>(functions, name);
 
 const JOB_LABEL: Record<string, string> = {
@@ -87,14 +99,20 @@ export function AdminProgramTab({ styles, colors }: { styles: OpsStyles; colors:
   const [email, setEmail] = useState('');
   const [reason, setReason] = useState('');
   const [person, setPerson] = useState<PersonView | null>(null);
+  const [giftCards, setGiftCards] = useState<GiftCardRow[]>([]);
+  const [markingGiftId, setMarkingGiftId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setBusy(true);
     try {
-      const res = await call<Dashboard>('getAdminProgramDashboard')({});
+      const [res, gc] = await Promise.all([
+        call<Dashboard>('getAdminProgramDashboard')({}),
+        call<{ rows: GiftCardRow[] }>('listDebriefGiftCards')({}).catch(() => null),
+      ]);
       setData(res.data);
+      if (gc?.data?.rows) setGiftCards(gc.data.rows);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load the program.');
@@ -102,6 +120,20 @@ export function AdminProgramTab({ styles, colors }: { styles: OpsStyles; colors:
       setBusy(false);
     }
   }, []);
+
+  const markGiftSent = async (id: string) => {
+    setMarkingGiftId(id);
+    try {
+      const res = await call<{ ok: boolean; sentAt: string; sentBy: string }>('markDebriefGiftCardSent')({ id });
+      setGiftCards((prev) =>
+        prev.map((row) => (row.id === id ? { ...row, status: 'sent', sentAt: res.data.sentAt, sentBy: res.data.sentBy } : row))
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not mark gift card sent.');
+    } finally {
+      setMarkingGiftId(null);
+    }
+  };
 
   useEffect(() => {
     void load();
@@ -160,6 +192,39 @@ export function AdminProgramTab({ styles, colors }: { styles: OpsStyles; colors:
         </View>
       ) : (
         <Text style={styles.caption}>No open alerts.</Text>
+      )}
+
+      <View style={styles.sectionDivider} />
+      <Text style={styles.section}>Debrief Amazon gift cards</Text>
+      <Text style={styles.hint}>
+        January debrief takers who chose the $20 Amazon gift card instead of Grapejuice credit. Send manually within 3–5 business days, then mark sent.
+      </Text>
+      {giftCards.length === 0 ? (
+        <Text style={styles.caption}>No Amazon gift card requests yet.</Text>
+      ) : (
+        giftCards.map((row) => (
+          <View key={row.id} style={styles.tr}>
+            <View style={{ flex: 2 }}>
+              <Text style={[styles.td, styles.tdStrong]} selectable>{row.email || row.uid}</Text>
+              <Text style={styles.tdMuted}>
+                {money(row.amountCents)} · requested {row.createdAt ? row.createdAt.slice(0, 10) : '—'}
+                {row.status === 'sent' && row.sentAt ? ` · sent ${row.sentAt.slice(0, 10)}` : ''}
+              </Text>
+            </View>
+            {row.status === 'pending' ? (
+              <TouchableOpacity
+                style={styles.chip}
+                disabled={markingGiftId === row.id}
+                onPress={() => void markGiftSent(row.id)}
+                accessibilityRole="button"
+              >
+                <Text style={styles.chipLabel}>{markingGiftId === row.id ? 'Saving…' : 'Mark sent'}</Text>
+              </TouchableOpacity>
+            ) : (
+              <Text style={styles.tdMuted}>Sent</Text>
+            )}
+          </View>
+        ))
       )}
 
       <View style={styles.sectionDivider} />

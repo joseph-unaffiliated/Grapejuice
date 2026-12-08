@@ -263,9 +263,13 @@ export function applyDevPreview(key: string, search: URLSearchParams): void {
     case 'checkout':
       void seedGuestBoxStarted().then(() => setMainNav('Checkout'));
       break;
-    case 'debrief':
-      void seedGuestBoxStarted().then(() => setMainNav('Reflection'));
+    case 'debrief': {
+      // QA only: sample items and rewards, no reads or writes (see DebriefScreen previewSession).
+      const mode = search.get('mode');
+      const preview = mode === 'pilot' || mode === 'jan' || mode === 'late' ? mode : 'box';
+      setMainNav('Debrief', { preview });
       break;
+    }
     case 'order':
       void seedGuestBoxStarted().then(() =>
         setMainNav('OrderConfirmation', {

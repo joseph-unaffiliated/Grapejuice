@@ -465,7 +465,7 @@ export function HomeScreen() {
           ) : null}
 
           {phase === 'post' ? (
-            <TouchableOpacity style={styles.phaseCard} onPress={() => navigation.navigate('Reflection')}>
+            <TouchableOpacity style={styles.phaseCard} onPress={() => navigation.navigate('Debrief')}>
               <Text style={styles.phaseTitle}>Hanukkah debrief</Text>
               <Text style={styles.phaseBody}>Share how Hanukkah went — and unlock $80 toward Passover next year.</Text>
               <TextWithChevron

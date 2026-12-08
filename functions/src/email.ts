@@ -16,7 +16,7 @@ const TEMPLATE_IDS: Record<string, number | string> = {
     parseInt(process.env.CUSTOMERIO_TEMPLATE_MARKETPLACE_ORDER_CONFIRMED ?? '0', 10) || 13,
   /** Collaborator invite with a sign-in accept link — transactional message 20. */
   'partner-invite': parseInt(process.env.CUSTOMERIO_TEMPLATE_PARTNER_INVITE ?? '0', 10) || 20,
-  'debrief-reminder': parseInt(process.env.CUSTOMERIO_TEMPLATE_DEBRIEF_REMINDER ?? '0', 10) || 0,
+  'debrief-reminder': parseInt(process.env.CUSTOMERIO_TEMPLATE_DEBRIEF_REMINDER ?? '0', 10) || 4,
   'lock-reminder': parseInt(process.env.CUSTOMERIO_TEMPLATE_LOCK_REMINDER ?? '0', 10) || 0,
   'gift-claim': parseInt(process.env.CUSTOMERIO_TEMPLATE_GIFT_CLAIM ?? '0', 10) || 0,
   /** Gift box nobody has confirmed an address for yet — transactional message 18 (draft until approved). */
@@ -33,7 +33,7 @@ const TEMPLATE_IDS: Record<string, number | string> = {
   /** Kosher food note. A string id is created on the first send. */
   'kosher-notice':
     parseInt(process.env.CUSTOMERIO_TEMPLATE_KOSHER_NOTICE ?? '0', 10) || 'grapejuice-kosher-notice',
-  'debrief-amazon': parseInt(process.env.CUSTOMERIO_TEMPLATE_DEBRIEF_AMAZON ?? '0', 10) || 0,
+  'debrief-amazon': parseInt(process.env.CUSTOMERIO_TEMPLATE_DEBRIEF_AMAZON ?? '0', 10) || 8,
   'box-discount': parseInt(process.env.CUSTOMERIO_TEMPLATE_BOX_DISCOUNT ?? '0', 10) || 0,
   welcome: parseInt(process.env.CUSTOMERIO_TEMPLATE_WELCOME ?? '0', 10) || 12,
   /** Hanukkah box — transactional message 15. */
