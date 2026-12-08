@@ -137,6 +137,7 @@ export {
   listDebriefGiftCards,
   markDebriefGiftCardSent,
 } from './debriefSession';
+export { syncDebriefReflectionToAirtable } from './debriefAirtableSync';
 export { claimFamilyReferral } from './familyReferrals';
 export { scheduledFollowUpListAudience } from './followUpListAudience';
 export { scheduledInventoryWatch } from './inventoryWatch';
