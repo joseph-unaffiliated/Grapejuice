@@ -101,9 +101,7 @@ export function DebriefQuestion({ step, answers, patch, boxItems, isPilot, hasKi
               />
             </View>
             <View style={{ gap: 10 }}>
-              <Text style={styles.groupLabel}>
-                <Text style={styles.underline}>Last year</Text>
-              </Text>
+              <Text style={styles.groupLabel}>Last year</Text>
               <DebriefSlider
                 value={answers.nightsLastYear}
                 min={0}
@@ -324,19 +322,23 @@ export function DebriefQuestion({ step, answers, patch, boxItems, isPilot, hasKi
       const frequencyLabels = ['Never', 'Rarely', 'Sometimes', 'Often', 'Very Often'];
       const frequencyIndex = jl.frequency ? frequencyOrder.indexOf(jl.frequency) : -1;
 
-      const participationOrder: JewishLifeParticipation[] = [
-        'none',
-        'digital',
-        'family_organized',
-        'formal_personal_cultural',
+      const participationOptions: { id: JewishLifeParticipation; label: string }[] = [
+        { id: 'formal_personal_cultural', label: 'Formal / Personal / Cultural' },
+        { id: 'family_organized', label: 'Family / Organized' },
+        { id: 'digital', label: 'Digital Participation' },
+        { id: 'none', label: 'No Participation' },
       ];
-      const participationLabels = [
-        'No\nParticipation',
-        'Digital\nParticipation',
-        'Family /\nOrganized',
-        'Formal / Personal\n/ Cultural',
-      ];
-      const participationIndex = jl.participation.length ? participationOrder.indexOf(jl.participation[0]) : -1;
+      const toggleParticipation = (id: JewishLifeParticipation) => {
+        const has = jl.participation.includes(id);
+        if (id === 'none') {
+          patchJl({ participation: has ? [] : ['none'] });
+          return;
+        }
+        const withoutNone = jl.participation.filter((p) => p !== 'none');
+        patchJl({
+          participation: has ? withoutNone.filter((p) => p !== id) : [...withoutNone, id],
+        });
+      };
 
       const statements: { key: 'identifyJewish' | 'regularSynagogue' | 'hebrewDaySchool' | 'dailyLife'; label: string }[] = [
         { key: 'identifyJewish', label: 'I identify as Jewish' },
@@ -359,58 +361,6 @@ export function DebriefQuestion({ step, answers, patch, boxItems, isPilot, hasKi
           title="A bit about your Jewish life & household"
           sub="Helps us understand who we're building for. All optional."
         >
-          <View style={styles.card}>
-            <Text style={styles.jlPrompt}>
-              Thinking specifically about being Jewish, how connected do you feel to other Jewish people, or to Jewish communities in any form, if at all?
-            </Text>
-            <DebriefSlider
-              value={jl.connectedness}
-              min={0}
-              max={10}
-              decimals={0}
-              tickLabels={Array.from({ length: 11 }, (_, i) => `${i}`)}
-              endLabels={['Not connected at all', 'Very connected']}
-              onChange={(connectedness) => patchJl({ connectedness })}
-              accessibilityLabel="Connectedness to Jewish people or communities, 0 to 10"
-            />
-          </View>
-
-          <View style={styles.card}>
-            <Text style={styles.jlPrompt}>
-              Thinking about your Jewish life today, how often do you take part in anything that feels Jewish to you—whether formal, informal, personal, social, or digital?
-            </Text>
-            <DebriefSlider
-              value={frequencyIndex >= 0 ? frequencyIndex : null}
-              min={0}
-              max={4}
-              decimals={0}
-              tickLabels={frequencyLabels}
-              onChange={(idx) => {
-                const chosen = frequencyOrder[Math.round(idx)];
-                if (chosen) patchJl({ frequency: chosen });
-              }}
-              accessibilityLabel="How often you take part in anything that feels Jewish, from never to very often"
-            />
-          </View>
-
-          <View style={styles.card}>
-            <Text style={styles.jlPrompt}>
-              Which of the following, if any, are a regular or recurring part of your Jewish life today (rather than once-off or occasional)?
-            </Text>
-            <DebriefSlider
-              value={participationIndex >= 0 ? participationIndex : null}
-              min={0}
-              max={3}
-              decimals={0}
-              tickLabels={participationLabels}
-              onChange={(idx) => {
-                const chosen = participationOrder[Math.round(idx)];
-                if (chosen) patchJl({ participation: [chosen] });
-              }}
-              accessibilityLabel="Regular or recurring part of your Jewish life today"
-            />
-          </View>
-
           <View style={styles.card}>
             <View style={{ gap: 12 }}>
               {statements.map((stmt) => (
@@ -514,6 +464,63 @@ export function DebriefQuestion({ step, answers, patch, boxItems, isPilot, hasKi
                 maxLength={300}
               />
             ) : null}
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.jlPrompt}>
+              Thinking specifically about being Jewish, how connected do you feel to other Jewish people, or to Jewish communities in any form, if at all?
+            </Text>
+            <DebriefSlider
+              value={jl.connectedness}
+              min={0}
+              max={10}
+              decimals={0}
+              tickLabels={Array.from({ length: 11 }, (_, i) => `${i}`)}
+              endLabels={['Not connected at all', 'Very connected']}
+              onChange={(connectedness) => patchJl({ connectedness })}
+              accessibilityLabel="Connectedness to Jewish people or communities, 0 to 10"
+            />
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.jlPrompt}>
+              Thinking about your Jewish life today, how often do you take part in anything that feels Jewish to you—whether formal, informal, personal, social, or digital?
+            </Text>
+            <DebriefSlider
+              value={frequencyIndex >= 0 ? frequencyIndex : null}
+              min={0}
+              max={4}
+              decimals={0}
+              tickLabels={frequencyLabels}
+              onChange={(idx) => {
+                const chosen = frequencyOrder[Math.round(idx)];
+                if (chosen) patchJl({ frequency: chosen });
+              }}
+              accessibilityLabel="How often you take part in anything that feels Jewish, from never to very often"
+            />
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.jlPrompt}>
+              Which of the following, if any, are a regular or recurring part of your Jewish life today (rather than once-off or occasional)?
+            </Text>
+            <View style={styles.tagWrap}>
+              {participationOptions.map((opt) => {
+                const on = jl.participation.includes(opt.id);
+                return (
+                  <Pressable
+                    key={opt.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={opt.label}
+                    accessibilityState={{ selected: on }}
+                    onPress={() => toggleParticipation(opt.id)}
+                    style={[styles.tag, on && styles.tagOn]}
+                  >
+                    <Text style={[styles.tagText, on && styles.tagTextOn]}>{opt.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
         </QuestionShell>
       );
