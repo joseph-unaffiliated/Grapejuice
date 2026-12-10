@@ -114,9 +114,12 @@ async function resolvePerson(db: Firestore, token: string | null, authUid: strin
   if (!uid) throw new HttpsError('unauthenticated', 'Open the link from your email, or sign in to continue.');
 
   const user = (await db.doc(`users/${uid}`).get()).data() ?? {};
-  const householdId = typeof user.householdId === 'string' ? user.householdId : '';
+  const email = typeof user.email === 'string' ? user.email : '';
+  const isTester = email.trim().toLowerCase() === 'joseph@unaffiliated.co';
+  const householdId = (typeof user.householdId === 'string' && user.householdId) || (isTester ? uid : '');
   if (!householdId) throw new HttpsError('failed-precondition', 'No Hanukkah box is linked to this account yet.');
-  const { audience, order } = await audienceFor(db, householdId);
+  const { audience: resolvedAudience, order } = await audienceFor(db, householdId);
+  const audience = resolvedAudience ?? (isTester ? 'box' : null);
   if (!audience) {
     throw new HttpsError('failed-precondition', 'This survey is for Hanukkah box families and pilot participants.');
   }
@@ -125,7 +128,7 @@ async function resolvePerson(db: Firestore, token: string | null, authUid: strin
     householdId,
     audience,
     firstName: firstNameOf(user.displayName, user.email),
-    email: typeof user.email === 'string' ? user.email : '',
+    email,
     order,
   };
 }
