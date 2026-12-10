@@ -118,10 +118,21 @@ async function resolvePerson(db: Firestore, token: string | null, authUid: strin
   const isTester = email.trim().toLowerCase() === 'joseph@unaffiliated.co';
   const householdId = (typeof user.householdId === 'string' && user.householdId) || (isTester ? uid : '');
   if (!householdId) throw new HttpsError('failed-precondition', 'No Hanukkah box is linked to this account yet.');
-  const { audience: resolvedAudience, order } = await audienceFor(db, householdId);
+  const { audience: resolvedAudience, order: resolvedOrder } = await audienceFor(db, householdId);
   const audience = resolvedAudience ?? (isTester ? 'box' : null);
   if (!audience) {
     throw new HttpsError('failed-precondition', 'This survey is for Hanukkah box families and pilot participants.');
+  }
+  let order = resolvedOrder;
+  if (isTester && !order) {
+    const sampleSnap = await db.collection(`catalog/${CATALOG_FOLDER}/items`).limit(5).get();
+    order = {
+      lineItems: sampleSnap.docs.map((d) => ({
+        itemId: d.id,
+        quantity: 1,
+        label: typeof d.data()?.name === 'string' ? d.data().name : d.id,
+      })),
+    };
   }
   return {
     uid,

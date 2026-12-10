@@ -66,14 +66,14 @@ const MISSING_HINT: Record<RequiredStep, string> = {
   futureHolidays: 'Pick Yes, Maybe, or No for all three holidays to continue.',
 };
 
-function buildSteps(hasItems: boolean, needsRewardChoice: boolean): DebriefStepId[] {
+function buildSteps(_hasItems: boolean, needsRewardChoice: boolean): DebriefStepId[] {
   return [
     'welcome',
     'overall',
     'nights',
     'difference',
     'jewishLife',
-    ...(hasItems ? (['items'] as const) : []),
+    'items',
     'fit',
     'hitOrMiss',
     'valueAndNps',
