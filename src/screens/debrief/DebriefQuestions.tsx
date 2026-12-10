@@ -504,7 +504,7 @@ export function DebriefQuestion({ step, answers, patch, boxItems, isPilot, hasKi
             <Text style={styles.jlPrompt}>
               Which of the following, if any, are a regular or recurring part of your Jewish life today (rather than once-off or occasional)?
             </Text>
-            <View style={styles.tagWrap}>
+            <View style={styles.chips}>
               {participationOptions.map((opt) => {
                 const on = jl.participation.includes(opt.id);
                 return (
@@ -514,9 +514,9 @@ export function DebriefQuestion({ step, answers, patch, boxItems, isPilot, hasKi
                     accessibilityLabel={opt.label}
                     accessibilityState={{ selected: on }}
                     onPress={() => toggleParticipation(opt.id)}
-                    style={[styles.tag, on && styles.tagOn]}
+                    style={({ pressed }) => [styles.chip, on && styles.chipOn, pressed && { opacity: 0.85 }]}
                   >
-                    <Text style={[styles.tagText, on && styles.tagTextOn]}>{opt.label}</Text>
+                    <Text style={[styles.chipText, on && styles.chipTextOn]}>{opt.label}</Text>
                   </Pressable>
                 );
               })}
