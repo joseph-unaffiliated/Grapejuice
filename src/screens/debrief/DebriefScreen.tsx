@@ -16,6 +16,12 @@ import { useAuthStore } from '../../stores/authStore';
 import { useAuthFlowStore } from '../../stores/authFlowStore';
 import type { MainStackParamList } from '../../navigation/types';
 import {
+  reportDebriefError,
+  setDebriefClarityTag,
+  trackDebriefClarityEvent,
+  trackDebriefEvent,
+} from '../../services/debrief/debriefTelemetry';
+import {
   fetchDebriefSession,
   saveDebriefProgress,
   submitDebrief,
@@ -104,6 +110,8 @@ function DebriefBody() {
   const { isDesktop } = useWebLayout();
   const uid = useAuthStore((s) => s.user?.uid ?? null);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  /** True until Firebase Auth has restored the session. Until then we don't know if they're signed in. */
+  const authLoading = useAuthStore((s) => s.isLoading);
 
   const [phase, setPhase] = useState<Phase>('loading');
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -139,6 +147,8 @@ function DebriefBody() {
       return;
     }
     if (!token && !isAuthenticated) {
+      // Still restoring the session: keep the loader up instead of flashing "sign in" at a signed-in person.
+      if (authLoading) return;
       setPhase('signed_out');
       return;
     }
@@ -153,6 +163,7 @@ function DebriefBody() {
       }
       // Our callables throw user-facing messages for these codes; anything else gets generic copy.
       const ownMessage = OWN_ERROR_CODES.some((c) => code.endsWith(c));
+      if (!ownMessage) reportDebriefError('load', 'load', err);
       setLoadError(
         ownMessage
           ? (err as { message?: string }).message?.replace(/^Error:\s*/, '') ?? null
@@ -189,7 +200,44 @@ function DebriefBody() {
     void load();
     // load depends on token, preview mode and auth; re-run when those change
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, previewMode, uid, isAuthenticated]);
+  }, [token, previewMode, uid, isAuthenticated, authLoading]);
+
+  // Funnel telemetry. Preview mode (internal sample data) is never tracked.
+  const entryType = token ? 'email_link' : 'signed_in';
+  useEffect(() => {
+    if (previewMode) return;
+    if (phase === 'signed_out') {
+      trackDebriefEvent('debrief_signed_out', { entry_type: entryType });
+      setDebriefClarityTag('debrief_status', 'signed_out');
+      return;
+    }
+    if (phase !== 'ready') return;
+    trackDebriefEvent('debrief_view', {
+      audience: session?.audience ?? 'unknown',
+      entry_type: entryType,
+      status: session?.status ?? 'unknown',
+      resumed: resumeStep > 0 ? 1 : 0,
+    });
+    setDebriefClarityTag('debrief_audience', session?.audience ?? 'unknown');
+    setDebriefClarityTag('debrief_entry', entryType);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
+
+  /** Furthest step reached this visit, so a recording can be filtered by where someone stopped. */
+  const maxStepRef = useRef(0);
+  useEffect(() => {
+    if (phase !== 'ready' || previewMode) return;
+    trackDebriefEvent('debrief_step_view', {
+      step_id: step,
+      step_index: stepIndex,
+      audience: session?.audience ?? 'unknown',
+    });
+    if (stepIndex >= maxStepRef.current) {
+      maxStepRef.current = stepIndex;
+      setDebriefClarityTag('debrief_max_step', step);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, stepIndex]);
 
   // Autosave: local immediately, server after a short pause.
   useEffect(() => {
@@ -204,8 +252,9 @@ function DebriefBody() {
           return;
         }
         setSaveState('saved');
-      } catch {
+      } catch (err) {
         setSaveState('error');
+        reportDebriefError('autosave', step, err);
       }
     }, SAVE_DEBOUNCE_MS);
     return () => clearTimeout(t);
@@ -286,7 +335,10 @@ function DebriefBody() {
         advance();
       } else {
         const first = (REQUIRED_FOR_STEP[step] ?? []).find((k) => missing.includes(k));
-        if (first) setMissingTip(MISSING_HINT[first]);
+        if (first) {
+          setMissingTip(MISSING_HINT[first]);
+          trackDebriefEvent('debrief_validation_blocked', { step_id: step, missing: first });
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -316,10 +368,19 @@ function DebriefBody() {
       if (res.referralCode) setSession((prev) => (prev ? { ...prev, referralCode: res.referralCode } : prev));
       setDone({ reward: res.reward, awardedCents: res.awardedCents, giftCardEmail: giftEmail });
       setPhase('done');
+      trackDebriefEvent('debrief_complete', {
+        audience: session.audience,
+        reward: res.reward ?? 'none',
+        already_completed: res.alreadyCompleted ? 1 : 0,
+      });
+      trackDebriefClarityEvent('debrief_complete');
+      setDebriefClarityTag('debrief_status', 'completed');
     } catch (err) {
       const code = (err as { code?: string }).code ?? '';
       // Missing answers and similar come back as user-facing text; anything else gets generic copy.
       const ownMessage = OWN_ERROR_CODES.some((c) => code.endsWith(c));
+      trackDebriefEvent('debrief_submit_error', { step_id: step, own_message: ownMessage ? 1 : 0, code: code || 'unknown' });
+      if (!ownMessage) reportDebriefError('submit', step, err);
       setSubmitError(
         ownMessage
           ? (err as { message?: string }).message?.replace(/^Error:\s*/, '') ?? null
@@ -393,7 +454,10 @@ function DebriefBody() {
   const missingForStep = (REQUIRED_FOR_STEP[step] ?? []).filter((k) => missing.includes(k));
   const showMissingTip = () => {
     const first = missingForStep[0];
-    if (first) setMissingTip(MISSING_HINT[first]);
+    if (first) {
+      setMissingTip(MISSING_HINT[first]);
+      trackDebriefEvent('debrief_validation_blocked', { step_id: step, missing: first });
+    }
   };
 
   const actions = (
