@@ -186,6 +186,13 @@ export function DebriefSlider({
           : null}
       </View>
 
+      {/* Reserved height so the layout doesn't jump when the first answer lands. */}
+      <View style={styles.idleRow}>
+        <Text style={[styles.idleHint, answered && styles.idleHintHidden]}>
+          Tap the scale to answer
+        </Text>
+      </View>
+
       {endLabels ? (
         <View style={styles.endRow}>
           <Text style={styles.endText}>{endLabels[0]}</Text>
@@ -223,6 +230,9 @@ const styles = StyleSheet.create({
   tickLabel: { fontSize: 11.5, lineHeight: 14, color: m.muted, ...mFont(400) },
   tickLabelAbs: { position: 'absolute', top: 0 },
   tickLabelOn: { color: m.ink, ...mFont(500) },
+  idleRow: { height: 18, marginTop: 4, alignItems: 'center', justifyContent: 'center' },
+  idleHint: { fontSize: 12, lineHeight: 16, color: m.goldDark, ...mFont(500) },
+  idleHintHidden: { opacity: 0 },
   endRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
   endText: { fontSize: 12.5, color: m.muted, ...mFont(400) },
 });
